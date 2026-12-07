@@ -132,7 +132,9 @@ trap revoke EXIT
 [ $# -gt 0 ] || exit 0
 
 if [ -r "$dir/bot_ident" ]; then
-  { IFS= read -r name; IFS= read -r email; } < "$dir/bot_ident"
+  # `|| true`: a last line without a newline still fills the variable, but read
+  # returns non-zero and set -e would end the run with no message.
+  { IFS= read -r name || true; IFS= read -r email || true; } < "$dir/bot_ident"
 else
   app_slug=$(call "$jwt" GET /app | jq -er .slug) || die "could not read the App"
   bot_id=$(call "$token" GET "/users/$app_slug%5Bbot%5D" | jq -er .id) || die "could not read the bot user"
@@ -142,8 +144,9 @@ fi
 [ -n "${name:-}" ] && [ -n "${email:-}" ] || die "$dir/bot_ident needs a name line and an email line"
 
 # Command-scoped git config, appended after any the caller already set. It
-# outranks every config file, so neither a remote's SSH URL nor a credential
-# helper the user configured can carry a push past the bot's token.
+# outranks every config file (only GIT_CONFIG_PARAMETERS ranks higher, and it is
+# unset below), so neither a remote's SSH URL nor a credential helper the user
+# configured can carry a push past the bot's token.
 n=${GIT_CONFIG_COUNT:-0}
 case "$n" in ''|*[!0-9]*) die "GIT_CONFIG_COUNT is not a number" ;; esac
 gitcfg=()
@@ -200,7 +203,9 @@ check_url() {
   local url=$1 rest authority host
   case "$(lower "$url")" in http://*|https://*) ;; *) return 0 ;; esac
   rest=${url#*://}
-  authority=${rest%%/*}
+  # curl ends the authority at the first /, ? or #, so this must too, or a
+  # URL like https://tok@github.com#@x/ would hide its credentials.
+  authority=${rest%%[/?#]*}
   host=$(lower "${authority##*@}")
   host=${host%%:*}
   case "$host" in github.com|*.github.com) ;; *) return 0 ;; esac
@@ -232,6 +237,17 @@ while IFS= read -r key; do
   base=${base%.*}
   check_url "$base"
 done < <(git -C "$where" config --name-only --get-regexp '^url\..*\.(push)?insteadof$' 2>/dev/null)
+
+# git lets curl read a netrc file, and curl sends a matching entry on the
+# first 401, before any credential helper is asked. An entry for github.com,
+# or a default entry, would push as whoever it names.
+for netrc in ${NETRC:+"$NETRC"} "$HOME/.netrc" "$HOME/_netrc"; do
+  [ -r "$netrc" ] || continue
+  if tr -s '[:space:]' '\n' < "$netrc" | tr '[:upper:]' '[:lower:]' |
+    awk 'prev == "machine" && ($0 == "github.com" || $0 ~ /\.github\.com$/) { hit = 1 } $0 == "default" { hit = 1 } { prev = $0 } END { exit !hit }'; then
+    die "$netrc has an entry for github.com (or a default one), which git would send instead of the bot's token: remove it"
+  fi
+done
 
 # Not exec: the trap above has to run after the command to revoke the token.
 status=0

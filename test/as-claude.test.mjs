@@ -362,6 +362,39 @@ test('leaves git no askpass or terminal prompt to fall back on', { skip: !tools 
   assert.equal(r.stdout, 'unset|unset|0|');
 });
 
+test('refuses a netrc entry git would send for github.com', { skip: !tools }, () => {
+  configure();
+  stubCurl();
+  for (const entry of ['machine github.com login u password SECRET', 'machine API.GitHub.com login u password SECRET', 'default login u password SECRET']) {
+    writeFileSync(join(scratch, '.netrc'), `${entry}\n`);
+    const r = run(['acme/widgets', 'true']);
+    assert.equal(r.status, 1, entry);
+    assert.match(r.stderr, /netrc has an entry for github\.com/, entry);
+    assert.doesNotMatch(r.stderr, /SECRET/);
+  }
+  writeFileSync(join(scratch, '.netrc'), 'machine example.com login u password p\n');
+  const ok = run(['acme/widgets', 'true']);
+  assert.equal(ok.status, 0, ok.stderr);
+});
+
+test('ends a URL authority at ? and # as curl does', { skip: !tools || !has('git') }, () => {
+  configure();
+  stubCurl();
+  const work = gitRepo('https://tok@github.com#@x/acme/widgets.git');
+  const r = runIn(work, ['true']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /carries credentials/);
+});
+
+test('reads a bot_ident whose last line has no newline', { skip: !tools }, () => {
+  configure();
+  stubCurl();
+  writeFileSync(join(config, 'bot_ident'), 'bot[bot]\n1+bot[bot]@users.noreply.github.com');
+  const r = run(['acme/widgets', 'sh', '-c', 'printf %s "$GIT_COMMITTER_EMAIL"']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, '1+bot[bot]@users.noreply.github.com');
+});
+
 test('refuses a key whose ACL may grant others read', { skip: !tools }, () => {
   configure();
   const ls = join(bin, 'ls');

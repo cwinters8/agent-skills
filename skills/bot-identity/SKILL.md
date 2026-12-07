@@ -254,7 +254,8 @@ What the helper guarantees, and why each matters:
   (its directory, or a leading `git -C <dir>`) the helper refuses to run while
   a github.com URL git would actually use, after every `insteadOf` and
   `pushInsteadOf`, carries credentials, or while an Authorization header still
-  matches one, since git would send either instead of asking `gh`. A command aimed at some other
+  matches one, or while a netrc file has a github.com or default entry, since
+  git would send any of these instead of asking `gh`. A command aimed at some other
   checkout is not checked, so run it from that checkout. It needs `curl`, `jq`,
   `openssl`, `git` and `gh` on the machine.
 - **The token lives as long as the command.** It is revoked when the command
