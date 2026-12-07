@@ -248,9 +248,14 @@ What the helper guarantees, and why each matters:
   only credential helper. So a clone whose `origin` is an SSH URL still pushes
   as the bot, while a push that would reach GitHub over SSH some other way (a
   `pushInsteadOf`, an SSH host alias) fails with `transport 'ssh' not allowed`
-  instead of going out with the maintainer's key. A stored credential is never
-  consulted. It needs `curl`, `jq`, `openssl`
-  and `gh` on the machine.
+  instead of going out with the maintainer's key. Configured credential
+  helpers and Authorization headers (`http.extraHeader`) are cleared, and in
+  the repository the command runs in (its directory, or a leading
+  `git -C <dir>`) the helper refuses to run while a github.com remote URL
+  carries credentials or a path-scoped Authorization header survives, since
+  git would send either instead of asking `gh`. A command aimed at some other
+  checkout is not checked, so run it from that checkout. It needs `curl`, `jq`,
+  `openssl`, `git` and `gh` on the machine.
 - **The token lives as long as the command.** It is revoked when the command
   exits, rather than living out GitHub's hour.
 - **No secret on a command line.** The JWT and the token reach `curl` on stdin,

@@ -222,6 +222,63 @@ test('refuses ssh even where a pushInsteadOf or GIT_ALLOW_PROTOCOL would route a
   assert.match(r.stderr, /transport 'ssh' not allowed/);
 });
 
+const gitRepo = (remote) => {
+  const work = join(scratch, 'work');
+  mkdirSync(work);
+  assert.equal(spawnSync('git', ['init', '-q', work]).status, 0);
+  assert.equal(spawnSync('git', ['-C', work, 'remote', 'add', 'origin', remote]).status, 0);
+  return work;
+};
+const runIn = (work, args, env = {}) =>
+  spawnSync('bash', [helper, 'acme/widgets', ...args], {
+    cwd: work,
+    encoding: 'utf8',
+    env: { PATH: `${bin}:${process.env.PATH}`, HOME: scratch, AS_CLAUDE_DIR: config, ...env },
+  });
+
+test('refuses to run where a github.com remote URL carries credentials', { skip: !tools || !has('git') }, () => {
+  configure();
+  stubCurl();
+  const work = gitRepo('https://x-access-token:ghp_stub@github.com/acme/widgets.git');
+  const r = runIn(work, ['true']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /remote URL carries credentials/);
+  assert.doesNotMatch(r.stderr, /ghp_stub/);
+  // The same check reaches a repository named by a leading git -C.
+  const r2 = spawnSync('bash', [helper, 'acme/widgets', 'git', '-C', work, 'status'], {
+    cwd: scratch,
+    encoding: 'utf8',
+    env: { PATH: `${bin}:${process.env.PATH}`, HOME: scratch, AS_CLAUDE_DIR: config },
+  });
+  assert.equal(r2.status, 1);
+  assert.match(r2.stderr, /remote URL carries credentials/);
+});
+
+test('clears unscoped and github.com-scoped extraheaders and refuses a path-scoped one', { skip: !tools || !has('git') }, () => {
+  configure();
+  stubCurl();
+  const work = gitRepo('https://github.com/acme/widgets.git');
+  const set = (k) => assert.equal(spawnSync('git', ['-C', work, 'config', '--add', k, 'AUTHORIZATION: basic c3R1Yg==']).status, 0);
+  set('http.extraheader');
+  set('http.https://github.com/.extraheader');
+  const ok = runIn(work, ['git', 'config', '--get-urlmatch', 'http.extraheader', 'https://github.com/acme/widgets']);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(ok.stdout.trim(), '');
+  set('http.https://github.com/acme/widgets.extraheader');
+  const r = runIn(work, ['true']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /http\.extraheader/);
+});
+
+// Not observable at run time: env(1) holds its arguments only until it execs,
+// so a test of the child's parent would pass either way. The token reaches the
+// command by export, never as an argument to env or any other program.
+test('passes the token by export, never as a command argument', () => {
+  const source = readFileSync(helper, 'utf8');
+  assert.doesNotMatch(source, /^\s*env\b[^\n]*GH_TOKEN=/m);
+  assert.match(source, /^export GH_TOKEN="\$token"/m);
+});
+
 test('refuses a key whose ACL may grant others read', { skip: !tools }, () => {
   configure();
   const ls = join(bin, 'ls');
