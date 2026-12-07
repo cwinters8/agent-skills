@@ -31,9 +31,9 @@ It does not rewrite an existing file. Ownership someone already wrote down is
 their decision; this skill reports what is wrong with it and proposes a change.
 
 **Check only, when the caller says so.** A review of someone else's PR
-(`pr-review`, or any run told it is report-only) runs step 1 and stops: it
-reports a missing file as a finding, with the file it would have written, and
-pushes, branches and opens nothing. A reviewer that opens PRs is acting on a
+(`pr-review`, or any run told it is report-only) runs step 1 (and step 3 when
+the change touches code owners) and stops: it reports a missing file with the
+file it would have written, and pushes, branches and opens nothing. A reviewer that opens PRs is acting on a
 repository it was only asked to read. What the check finds on the base branch
 is the repository's state, not the reviewed change, so the caller reports it
 as a note and not as a finding against the PR (`pr-review` says how).
@@ -208,12 +208,12 @@ in the report instead, and make it only when asked.
    there first, so a stray `CODEOWNERS` added later at the root or in `docs/`
    cannot silently replace it. Start with a comment saying where the rules came
    from, then the contents of the fenced code block in `## Code owners`, exactly
-as written there. Prose around the block is notes for people, not rules: copy
-none of it. If the section holds rules but no fenced block, stop and report
-that, rather than guess which lines are rules; a stray sentence in the file is
-a line GitHub skips. If they have no
-   catch-all, or do not cover the CODEOWNERS file, say so in the PR
-   description rather than adding lines the project did not choose.
+   as written there. Prose around the block is notes for people, not rules:
+   copy none of it. If the section holds rules but no fenced block, stop and
+   report that, rather than guess which lines are rules; a stray sentence in
+   the file is a line GitHub skips. If the rules have no catch-all, or do not
+   cover the CODEOWNERS file, say so in the PR description rather than adding
+   lines the project did not choose.
 
    ```
    # Code owners. GitHub uses the first CODEOWNERS it finds in .github/, the
@@ -259,6 +259,37 @@ a line GitHub skips. If they have no
    `skills-adopt`), subscribe if the project does, then return to that skill
    with the PR's link and do **not** end the turn: the caller still has its
    own work to ship.
+
+## 3. Change mode, when a change touches code owners
+
+Steps 1 and 2 read the default branch, so they cannot see a change that is
+still on a branch. When the change being checked (a preflight's branch, a
+reviewed PR) adds, edits, moves or deletes a file at `.github/CODEOWNERS`,
+`CODEOWNERS` or `docs/CODEOWNERS`, or edits the profile's `## Code owners`,
+check that change itself. Without this, a PR that adds a broken file passes
+every gate, because every gate is reading the base, where the broken file does
+not exist yet.
+
+Run against the change's ref on GitHub: the head SHA of a reviewed PR, or the
+pushed branch in a preflight. The errors API reads only what GitHub has, so a
+preflight that has not pushed yet runs this right after its ship step pushes,
+and fixes and pushes again if it fails, before calling the PR ready.
+
+1. Check steps 2 to 4 with `ref=<change ref>`: which file would be live, what
+   GitHub could not parse, and what the rules cover.
+2. When `## Code owners` changed, verify every owner it now names as in Add
+   step 1, and refuse a bot as above.
+3. Compare with the base: a change that deletes the live file, moves it so a
+   different file becomes live, or adds a file that a higher-precedence file
+   shadows, says so.
+
+**What counts as a finding here is the change, not the base.** Errors GitHub
+returns at the change's ref, an owner that fails verification, a shadowed or
+deleted live file, and a lost catch-all are findings against the change. The
+base having no file is not: that is usually the very gap this change closes,
+including on the PR this skill opens itself. Step 6's in-flight search is not
+run either, since the change being checked is itself one of the open PRs it
+would find.
 
 ## What this skill does not do
 

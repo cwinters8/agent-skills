@@ -72,7 +72,8 @@ reviewing something this session does not own.
   and a skill named in `## Local skills` may fix things too. Here, tell each one
   the run is report-only: edit nothing, and report each thing it would have fixed as
   a finding with its location and the fix. Those findings become that review's
-  subsection of the comment.
+  subsection of the comment. `codeowners` is the exception to the last two
+  sentences: how its result is reported is the next bullet.
 - **`codeowners` is a note, never a finding.** Its check reads the base
   branch, not the diff, so what it reports is the repository's state, which
   this PR did not cause and cannot fix: a missing CODEOWNERS file is added in
@@ -81,9 +82,10 @@ reviewing something this session does not own.
   result as a configuration note after `No issues found at <full-sha>` (or
   under its own subsection when other findings exist), never numbered, and it
   never keeps a report from being clean. The exception is a diff that itself
-  changes a `CODEOWNERS` file or the profile's `## Code owners`: then what the
-  check reports about that change is a finding like any other, cited at the
-  changed line.
+  changes a `CODEOWNERS` file or the profile's `## Code owners`: then also run
+  the skill's change mode (its §3) at the PR's head SHA, and what that reports
+  is a finding like any other, cited at the changed line. The base having no
+  file is still a note there.
 - **A missing skill is reported, never substituted.** §3 makes one exception to
   its skip-and-say rule. When `docs-currency` is not vendored, it runs a
   degraded grep, because preflight carried that check inline before the split

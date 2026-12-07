@@ -106,8 +106,10 @@ Review the diff yourself against the profile:
   PR**, never in this one: the file decides who reviews everything after it,
   so it should not ride along inside an unrelated change. Link that PR from
   this one. What it reports about the base branch is the repository's state,
-  not this diff's, so it does not fail this preflight; only a problem in a
-  CODEOWNERS file or `## Code owners` that this diff changes does. If the
+  not this diff's, so it does not fail this preflight. When this diff changes
+  a CODEOWNERS file or `## Code owners`, also run the skill's change mode (its
+  §3) on the pushed branch, right after §5 pushes; what that reports does fail
+  the preflight, so fix and push again before calling the PR ready. If the
   skill is not vendored here, skip this and say so.
 - **Docs currency** — run the `docs-currency` skill on the whole branch diff. It
   reads the profile sections it needs itself, and its rules are not restated
