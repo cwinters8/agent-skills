@@ -30,6 +30,12 @@ So this skill does two things, in this order:
 It does not rewrite an existing file. Ownership someone already wrote down is
 their decision; this skill reports what is wrong with it and proposes a change.
 
+**Check only, when the caller says so.** A review of someone else's PR
+(`pr-review`, or any run told it is report-only) runs step 1 and stops: it
+reports a missing file as a finding, with the file it would have written, and
+pushes, branches and opens nothing. A reviewer that opens PRs is acting on a
+repository it was only asked to read.
+
 ## Project profile
 
 Read `.claude/project-profile.md`:
@@ -84,11 +90,14 @@ only in a local checkout, or on a feature branch, protects nothing yet.
 
    ```sh
    for p in .github/CODEOWNERS CODEOWNERS docs/CODEOWNERS; do
-     gh api "repos/<owner>/<repo>/contents/$p?ref=<default>" --jq .path 2>/dev/null
+     gh api --silent "repos/<owner>/<repo>/contents/$p?ref=<default>" 2>/dev/null && echo "$p"
    done
    ```
 
-   A 404 for all three means there is no file. More than one hit means only the
+   Test the exit status, not the output: on a 404, `gh api` still prints the
+   error body to stdout, even with `--jq`, so a loop that prints whatever comes
+   back shows three "hits" for a repo with no file at all. No path printed
+   means there is no file. More than one hit means only the
    first is live, and the others are dead text that a reader will mistake for
    the rules. Report every file after the first as shadowed.
 
@@ -139,14 +148,21 @@ only in a local checkout, or on a feature branch, protects nothing yet.
    adding the file then only requests reviews, and turning on the rule is a
    settings change for the maintainer, not something this skill does.
 
-6. **Look for a PR already adding one.** Before writing anything, search open
-   PRs so two sessions do not race to add the same file:
+6. **Look for a PR already adding one.** Before writing anything, check the
+   files of each open PR into the default branch, so two sessions do not race
+   to add the same file:
 
    ```sh
-   gh api -X GET search/issues -f q='repo:<owner>/<repo> is:pr is:open CODEOWNERS'
+   gh api "repos/<owner>/<repo>/pulls?state=open&base=<default>&per_page=100&page=1" --jq '.[].number'
+   gh api "repos/<owner>/<repo>/pulls/<n>/files?per_page=100&page=1" \
+     --jq '.[] | select(.filename | test("^(\\.github/|docs/)?CODEOWNERS$")) | .filename'
    ```
 
-   If one exists, report it and stop. Its review is the maintainer's to finish.
+   Page both until a page comes back short. Match on changed files, not on
+   titles or text: a PR that mentions CODEOWNERS (this skill's own PR, a
+   review of one) is not one that adds it, and a PR that adds it may never say
+   so. If one exists, report it and stop. Its review is the maintainer's to
+   finish.
 
 **Report the check** in a few lines: which file is live (or none), the errors
 GitHub returned, the coverage gaps, whether a rule depends on it, and which
@@ -200,9 +216,15 @@ in the report instead, and make it only when asked.
    <rules from ## Code owners>
    ```
 
-3. **Commit on a branch and push it**, following `## Ship`. Never push to the
-   default branch, even when the session can: this file decides who reviews
-   every later change, so it gets a review of its own.
+3. **Commit on a new branch cut from the default branch on GitHub, and push
+   it**, following `## Ship` for its name. Fetch the default branch and branch
+   from it, never from whatever is checked out: when this skill runs inside
+   another piece of work (a preflight, an adoption), the checkout is that
+   work's branch, and a CODEOWNERS PR forked from it carries that work's
+   commits with it. Use a separate worktree if the current one has changes, so
+   they are neither committed here nor lost. Never push to the default branch,
+   even when the session can: this file decides who reviews every later
+   change, so it gets a review of its own.
 
 4. **Ask GitHub to parse it on the branch** before opening the PR:
 
@@ -225,11 +247,16 @@ in the report instead, and make it only when asked.
      who opens its PRs needs a second owner or a bypass for that person, or
      its PRs cannot merge.
 
-   Then follow the rest of `## Ship`. Where the project subscribes to PR
-   activity, the subscription is the mechanism: end the turn.
+   Then follow the rest of `## Ship`. When this skill was invoked on its own,
+   and the project subscribes to PR activity, the subscription is the
+   mechanism: end the turn. When another skill invoked it (`pr-preflight`,
+   `skills-adopt`), subscribe if the project does, then return to that skill
+   with the PR's link and do **not** end the turn: the caller still has its
+   own work to ship.
 
 ## What this skill does not do
 
+- It does not add anything when told it is report-only. It reports.
 - It does not change rulesets, branch protection or team membership. Those are
   repository settings, owned by the maintainer, and an agent changing who must
   review is the exact failure CODEOWNERS exists to stop.

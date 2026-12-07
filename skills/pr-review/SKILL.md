@@ -68,8 +68,9 @@ Two departures from how those reviews behave under preflight. Both come from
 reviewing something this session does not own.
 
 - **Report-only.** `docs-currency` and `action-versions` normally fix what they
-  find, and so may a skill named in `## Local skills`. Here, tell each one the
-  run is report-only: edit nothing, and report each thing it would have fixed as
+  find, `codeowners` adds a missing CODEOWNERS file through a PR of its own,
+  and a skill named in `## Local skills` may fix things too. Here, tell each one
+  the run is report-only: edit nothing, and report each thing it would have fixed as
   a finding with its location and the fix. Those findings become that review's
   subsection of the comment.
 - **A missing skill is reported, never substituted.** §3 makes one exception to
