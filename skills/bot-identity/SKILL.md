@@ -252,7 +252,8 @@ What the helper guarantees, and why each matters:
   helpers, askpass programs, the terminal prompt and Authorization headers
   (`http.extraHeader`) are cleared. And in the repository the command runs in
   (its directory, or a leading `git -C <dir>`) the helper refuses to run while
-  any URL git would actually use, after every `insteadOf` and
+  any URL git would actually use (a remote's, or one a branch's `remote` or
+  `pushRemote` holds directly), after every `insteadOf` and
   `pushInsteadOf`, carries credentials, or while an Authorization header still
   matches one, or while a netrc file has a github.com or default entry, since
   git would send any of these instead of asking `gh`. URLs are refused whatever

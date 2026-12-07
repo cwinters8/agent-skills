@@ -20,9 +20,9 @@
 #      that refuses the ssh and ext transports outright, rewrites GitHub SSH
 #      remotes to https, clears configured Authorization headers, and makes
 #      `gh auth git-credential` the only credential helper, with no askpass or
-#      terminal prompt behind it. It refuses to run when a github.com URL git
-#      would use from the repository it runs in (after every insteadOf) carries
-#      credentials, or an Authorization header still matches one. So a push from
+#      terminal prompt behind it. It refuses to run when any URL git would use
+#      from the repository it runs in (after every insteadOf, on any host)
+#      carries credentials, or an Authorization header still matches one. So a push from
 #      that repository cannot go out over SSH (a pushInsteadOf, a host alias,
 #      ssh.github.com:443), through a stored credential, or through a token in
 #      a URL or header, as the person whose keys and logins this machine holds.
@@ -214,8 +214,11 @@ check_url() {
   case "$url" in
     *::*) case "${url%%::*}" in ''|*[!A-Za-z0-9+.-]*) ;; *) url=${url#*::} ;; esac ;;
   esac
-  case "$(lower "$url")" in http://*|https://*) ;; *) return 0 ;; esac
-  rest=${url#*://}
+  case "$(lower "$url")" in http:*|https:*) ;; *) return 0 ;; esac
+  # curl takes one to three slashes after the scheme, and git passes
+  # https:///tok@host/... through to it, so drop them all before the authority.
+  rest=${url#*:}
+  while [ "${rest#/}" != "$rest" ]; do rest=${rest#/}; done
   # curl ends the authority at the first /, ? or #, so this must too, or a
   # URL like https://tok@github.com#@x/ would hide its credentials.
   authority=${rest%%[/?#]*}
@@ -234,6 +237,15 @@ if git -C "$where" rev-parse --git-dir >/dev/null 2>&1; then
     done < <(git -C "$where" remote get-url --all "$remote" 2>/dev/null
              git -C "$where" remote get-url --push --all "$remote" 2>/dev/null)
   done < <(git -C "$where" remote 2>/dev/null)
+  # branch.<b>.remote, branch.<b>.pushRemote and remote.pushDefault may hold a
+  # URL instead of a remote name (`git push -u <url> <branch>` writes one), and
+  # a plain push or fetch then uses it. Check each value as written and as
+  # insteadOf rewrites it; a remote name is not a URL and passes.
+  while IFS= read -r url; do
+    [ -n "$url" ] || continue
+    check_url "$url"
+    check_url "$(git -C "$where" ls-remote --get-url "$url" 2>/dev/null)"
+  done < <(git -C "$where" config --get-regexp '^(branch\..*\.(remote|pushremote)|remote\.pushdefault)$' 2>/dev/null | cut -d' ' -f2-)
 fi
 # The repository the command names is checked too, for a command that reaches
 # it by URL rather than through a remote.

@@ -426,6 +426,42 @@ test('refuses credentials whatever spelling of the host a URL uses', { skip: !to
   }
 });
 
+test('finds the authority after one to three slashes, as curl does', { skip: !tools || !has('git') }, () => {
+  configure();
+  stubCurl();
+  const work = gitRepo('https://github.com/acme/widgets.git');
+  for (const url of [
+    'https:///x-access-token:ghp_stub@github.com/acme/widgets.git',
+    'https:/x-access-token:ghp_stub@github.com/acme/widgets.git',
+    'https::https:///x-access-token:ghp_stub@github.com/acme/widgets.git',
+  ]) {
+    assert.equal(spawnSync('git', ['-C', work, 'remote', 'set-url', 'origin', url]).status, 0);
+    const r = runIn(work, ['true']);
+    assert.equal(r.status, 1, url);
+    assert.match(r.stderr, /carries credentials/, url);
+    assert.doesNotMatch(r.stderr, /ghp_stub/, url);
+  }
+});
+
+test('checks a URL a branch names directly instead of a remote', { skip: !tools || !has('git') }, () => {
+  configure();
+  stubCurl();
+  const work = gitRepo('https://github.com/acme/widgets.git');
+  const cred = 'https://x-access-token:ghp_stub@github.com/acme/widgets.git';
+  for (const key of ['branch.main.remote', 'branch.main.pushRemote', 'remote.pushDefault']) {
+    assert.equal(spawnSync('git', ['-C', work, 'config', key, cred]).status, 0);
+    const r = runIn(work, ['true']);
+    assert.equal(r.status, 1, key);
+    assert.match(r.stderr, /carries credentials/, key);
+    assert.doesNotMatch(r.stderr, /ghp_stub/, key);
+    assert.equal(spawnSync('git', ['-C', work, 'config', '--unset', key]).status, 0);
+  }
+  // A remote name there is fine.
+  assert.equal(spawnSync('git', ['-C', work, 'config', 'branch.main.remote', 'origin']).status, 0);
+  const ok = runIn(work, ['true']);
+  assert.equal(ok.status, 0, ok.stderr);
+});
+
 test('reads a bot_ident whose last line has no newline', { skip: !tools }, () => {
   configure();
   stubCurl();
