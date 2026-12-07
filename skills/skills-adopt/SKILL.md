@@ -238,6 +238,14 @@ overwrites it and the change is invisible to every other consumer. A
 project-specific correction belongs in the profile; a general one is a change
 upstream plus a re-sync.
 
+If `codeowners` is vendored here, run `codeowners` before shipping. Adoption
+is often the first time an agent looks at how a repo is reviewed, and a
+ruleset that requires Code Owners with no CODEOWNERS file behind it gates
+nothing. Write `## Code owners` in phase 2 like any other section, from what the
+maintainer tells you rather than from who the session runs as. A missing file
+goes in its own PR, not the adoption diff, so each can be reviewed for what it
+is.
+
 If `pr-preflight` is vendored here, hand off to `pr-preflight` to ship the
 adoption.
 

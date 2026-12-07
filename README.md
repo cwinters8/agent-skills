@@ -17,6 +17,7 @@ Shipping a change:
 | `pr-handoff` | Presents a ready PR to the maintainer: what changed in their mental model first, then one map per PR with manual steps and a quiz on the why |
 | `security-review` | Security gate driven by the project's stated trust boundary, with per-stack reference modules |
 | `docs-currency` | Finds every doc a change invalidated, including the copies that only hold the wording the diff deleted |
+| `codeowners` | Checks that the CODEOWNERS file GitHub actually uses exists and parses, and adds a missing one through a PR with the owners the profile states |
 
 Keeping the repo's inputs honest:
 

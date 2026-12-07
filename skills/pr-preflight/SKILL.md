@@ -97,6 +97,15 @@ Review the diff yourself against the profile:
   nothing to do. **The skill owns the question of whether there is work** — read
   its trigger list there, in the skill, and let it answer. Apply any carve-out in
   `## Exemptions`.
+- **Code owners** — run the `codeowners` skill's check against the base
+  branch on every preflight, whatever the diff touches. A rule requiring review
+  from Code Owners passes every PR while the file behind it is missing or
+  broken, and nothing in any diff shows that, so a path-based trigger would
+  never fire on it. Put its one-line result in the PR description. If the file
+  is missing and the skill can add one, it does so **on its own branch and
+  PR**, never in this one: the file decides who reviews everything after it,
+  so it should not ride along inside an unrelated change. Link that PR from
+  this one. If the skill is not vendored here, skip this and say so.
 - **Docs currency** — run the `docs-currency` skill on the whole branch diff. It
   reads the profile sections it needs itself, and its rules are not restated
   here: a second copy drifts, and the clause it drops is the one that mattered.
