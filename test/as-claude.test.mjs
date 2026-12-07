@@ -293,14 +293,38 @@ test('refuses a credentialed insteadOf and pushInsteadOf in the user config', { 
     assert.doesNotMatch(r.stderr, /SECRET/, key);
   }
   // Also outside any repository, for a command that names the URL itself.
-  writeFileSync(join(scratch, '.gitconfig'), `[url "https://x:SECRET@github.com/"]\n\tinsteadOf = https://github.com/\n`);
-  const r2 = spawnSync('bash', [helper, 'acme/widgets', 'true'], {
-    cwd: scratch,
-    encoding: 'utf8',
-    env: { PATH: `${bin}:${process.env.PATH}`, HOME: scratch, AS_CLAUDE_DIR: config },
-  });
-  assert.equal(r2.status, 1, r2.stderr);
-  assert.match(r2.stderr, /carries credentials/);
+  for (const key of ['insteadOf', 'pushInsteadOf']) {
+    writeFileSync(join(scratch, '.gitconfig'), `[url "https://x:SECRET@github.com/"]\n\t${key} = https://github.com/\n`);
+    const r2 = spawnSync('bash', [helper, 'acme/widgets', 'true'], {
+      cwd: scratch,
+      encoding: 'utf8',
+      env: { PATH: `${bin}:${process.env.PATH}`, HOME: scratch, AS_CLAUDE_DIR: config },
+    });
+    assert.equal(r2.status, 1, `${key}: ${r2.stderr}`);
+    assert.match(r2.stderr, /carries credentials/);
+    assert.doesNotMatch(r2.stderr, /SECRET/);
+  }
+});
+
+test('a caller GIT_CONFIG_PARAMETERS cannot outrank the helper config', { skip: !tools }, () => {
+  configure();
+  stubCurl();
+  const r = spawnSync(
+    'bash',
+    [helper, 'acme/widgets', 'sh', '-c', 'printf "%s|%s" "${GIT_CONFIG_PARAMETERS-unset}" "$(git config protocol.ssh.allow)"'],
+    {
+      cwd: scratch,
+      encoding: 'utf8',
+      env: {
+        PATH: `${bin}:${process.env.PATH}`,
+        HOME: scratch,
+        AS_CLAUDE_DIR: config,
+        GIT_CONFIG_PARAMETERS: "'protocol.ssh.allow'='always'",
+      },
+    },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, 'unset|never');
 });
 
 test('refuses a header scoped to the clone URL with .git', { skip: !tools || !has('git') }, () => {

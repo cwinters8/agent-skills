@@ -230,7 +230,7 @@ tooling the session has.
 ### `## Bot identity` — optional
 
 Read by `bot-identity`, `pr-preflight`, `code-review`, `pr-review`,
-`review-sweep`, `pr-review-cycle`, `codeowners`.
+`review-sweep`, `pr-review-cycle`, `codeowners`, `pr-handoff`.
 
 How this project's agents write to GitHub as a bot (a GitHub App) instead of as
 the person whose login the session holds. Three things, as labeled lines:

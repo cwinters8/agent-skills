@@ -127,7 +127,8 @@
         "pr-review",
         "review-sweep",
         "pr-review-cycle",
-        "codeowners"
+        "codeowners",
+        "pr-handoff"
       ],
       "supplies": "The command prefix that runs one command as the project's bot (a GitHub App) with a token for one repository, the bot's login, and where the prefix can run, or 'none' if the project deliberately writes as the session's own identity.",
       "fallback": "Writes go out as the session's own identity. No session approves, requests changes, dismisses a review or merges either way."

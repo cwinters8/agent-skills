@@ -172,6 +172,10 @@ add_cfg credential.https://github.com.helper '!gh auth git-credential'
 # The askpass programs and the terminal prompt are the last places git asks
 # for a password once every helper has failed; none of them may answer.
 unset GITHUB_TOKEN GIT_ALLOW_PROTOCOL GIT_ASKPASS SSH_ASKPASS
+# git reads GIT_CONFIG_PARAMETERS (what `git -c` passes to its children) after
+# GIT_CONFIG_*, so a caller's copy would outrank every setting above. A
+# command's own `git -c` flags are on its argv and still apply.
+unset GIT_CONFIG_PARAMETERS
 export GIT_TERMINAL_PROMPT=0
 export GH_TOKEN="$token" \
   GIT_AUTHOR_NAME="$name" GIT_AUTHOR_EMAIL="$email" \
@@ -217,12 +221,17 @@ if git -C "$where" rev-parse --git-dir >/dev/null 2>&1; then
   done < <(git -C "$where" remote 2>/dev/null)
 fi
 # The repository the command names is checked too, for a command that reaches
-# it by URL rather than through a remote. `ls-remote --get-url` applies
-# insteadOf without touching the network.
-for url in "https://github.com/$owner/$repo" "https://github.com/$owner/$repo.git"; do
-  check_url "$url"
-  check_url "$(git -C "$where" ls-remote --get-url "$url" 2>/dev/null || printf '%s' "$url")"
-done
+# it by URL rather than through a remote.
+check_url "https://github.com/$owner/$repo"
+check_url "https://github.com/$owner/$repo.git"
+# And every rewrite base in the config git will read, since a push by URL
+# applies pushInsteadOf without any remote to expand it through: a base that
+# carries credentials for github.com is refused wherever it would apply.
+while IFS= read -r key; do
+  base=${key#url.}
+  base=${base%.*}
+  check_url "$base"
+done < <(git -C "$where" config --name-only --get-regexp '^url\..*\.(push)?insteadof$' 2>/dev/null)
 
 # Not exec: the trap above has to run after the command to revoke the token.
 status=0
