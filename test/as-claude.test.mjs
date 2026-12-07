@@ -195,6 +195,33 @@ test('git pushes through https and gh even from an SSH remote, keeping the calle
   ]);
 });
 
+test('refuses ssh even where a pushInsteadOf or GIT_ALLOW_PROTOCOL would route a push over it', { skip: !tools || !has('git') }, () => {
+  configure();
+  stubCurl();
+  writeFileSync(
+    join(scratch, '.gitconfig'),
+    '[url "git@github.com:"]\n\tpushInsteadOf = https://github.com/\n[user]\n\tname = t\n\temail = t@example.com\n',
+  );
+  const work = join(scratch, 'work');
+  mkdirSync(work);
+  const git = (...a) => spawnSync('git', ['-C', work, ...a], { env: { ...process.env, HOME: scratch } });
+  assert.equal(git('init', '-q').status, 0);
+  assert.equal(git('commit', '-q', '--allow-empty', '-m', 'x').status, 0);
+  assert.equal(git('remote', 'add', 'origin', 'https://github.com/acme/widgets.git').status, 0);
+  const r = spawnSync('bash', [helper, 'acme/widgets', 'git', '-C', work, 'push', 'origin', 'HEAD:refs/heads/x'], {
+    encoding: 'utf8',
+    env: {
+      PATH: `${bin}:${process.env.PATH}`,
+      HOME: scratch,
+      AS_CLAUDE_DIR: config,
+      GIT_ALLOW_PROTOCOL: 'ssh:https',
+      GIT_SSH_COMMAND: 'false',
+    },
+  });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /transport 'ssh' not allowed/);
+});
+
 test('refuses a key whose ACL may grant others read', { skip: !tools }, () => {
   configure();
   const ls = join(bin, 'ls');

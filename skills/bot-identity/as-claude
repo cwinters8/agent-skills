@@ -17,9 +17,10 @@
 #      installation permissions allow, on that repository and nothing else.
 #   3. Runs <command> with the token as GH_TOKEN and with the bot as git author
 #      and committer. For git, it also adds command-scoped config (GIT_CONFIG_*)
-#      that rewrites GitHub SSH remotes to https and makes `gh auth
-#      git-credential` the only https credential helper for github.com, so a
-#      push cannot go out over SSH, or through a stored credential, as the
+#      that refuses the ssh and ext transports outright, rewrites GitHub SSH
+#      remotes to https, and makes `gh auth git-credential` the only https
+#      credential helper, so a push cannot go out over SSH (a pushInsteadOf, a
+#      host alias, ssh.github.com:443) or through a stored credential as the
 #      person whose keys and logins this machine holds.
 #   4. Revokes the token when <command> exits, so it lives as long as the
 #      command, not the hour GitHub would otherwise give it.
@@ -144,12 +145,18 @@ add_cfg() { gitcfg+=("GIT_CONFIG_KEY_$n=$1" "GIT_CONFIG_VALUE_$n=$2"); n=$((n + 
 add_cfg url.https://github.com/.insteadOf git@github.com:
 add_cfg url.https://github.com/.insteadOf ssh://git@github.com/
 add_cfg url.https://github.com/.insteadOf git://github.com/
+# Refusing ssh is what actually closes it: git applies a user's pushInsteadOf
+# to the original URL before any insteadOf here, and an SSH host alias or
+# ssh.github.com never matches a rewrite. A rewrite alone leaves those open.
+add_cfg protocol.ssh.allow never
+add_cfg protocol.ext.allow never
 add_cfg credential.helper ''
 add_cfg credential.https://github.com.helper '!gh auth git-credential'
 
 # Not exec: the trap above has to run after the command to revoke the token.
 status=0
-env -u GITHUB_TOKEN GH_TOKEN="$token" \
+# GIT_ALLOW_PROTOCOL would override protocol.*.allow, so it goes too.
+env -u GITHUB_TOKEN -u GIT_ALLOW_PROTOCOL GH_TOKEN="$token" \
   GIT_AUTHOR_NAME="$name" GIT_AUTHOR_EMAIL="$email" \
   GIT_COMMITTER_NAME="$name" GIT_COMMITTER_EMAIL="$email" \
   "${gitcfg[@]}" GIT_CONFIG_COUNT="$n" \

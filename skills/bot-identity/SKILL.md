@@ -243,10 +243,13 @@ What the helper guarantees, and why each matters:
 - **An owners allowlist, with no default.** An App that is installable by any
   account can be installed on a stranger's repository. The list is what says
   this machine acts only where its maintainer meant it to.
-- **Git cannot go around the token.** For the command's duration it rewrites
-  GitHub SSH remotes to https and makes `gh` the only credential helper for
-  github.com, so a clone whose `origin` is an SSH URL, or a machine with a
-  stored credential, still pushes as the bot. It needs `curl`, `jq`, `openssl`
+- **Git cannot go around the token.** For the command's duration git may not
+  use SSH at all, GitHub SSH remotes are rewritten to https, and `gh` is the
+  only credential helper. So a clone whose `origin` is an SSH URL still pushes
+  as the bot, while a push that would reach GitHub over SSH some other way (a
+  `pushInsteadOf`, an SSH host alias) fails with `transport 'ssh' not allowed`
+  instead of going out with the maintainer's key. A stored credential is never
+  consulted. It needs `curl`, `jq`, `openssl`
   and `gh` on the machine.
 - **The token lives as long as the command.** It is revoked when the command
   exits, rather than living out GitHub's hour.
