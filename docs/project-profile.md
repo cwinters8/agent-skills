@@ -68,7 +68,7 @@ in their report that they guessed.
 
 ### `## Repo` — required
 
-Read by `code-review`, `review-sweep`, `pr-review`.
+Read by `code-review`, `review-sweep`, `pr-review`, `codeowners`.
 
 `owner/repo`, visibility, the collaborator model, and the review bot if one is
 installed. `code-review` builds permalinks from `owner/repo`. The collaborator
@@ -219,13 +219,36 @@ diverges from the generic rule.
 
 ### `## Ship` — optional
 
-Read by `pr-preflight`.
+Read by `pr-preflight`, `codeowners`.
 
 How this project pushes and opens PRs: branch naming, draft or not, which tooling
 to use (some environments have no `gh` CLI), and what to do after opening.
 
 *Missing:* push the branch and open a PR ready for review with whatever GitHub
 tooling the session has.
+
+### `## Code owners` — optional
+
+Read by `codeowners`.
+
+The CODEOWNERS rules this repo should have when it has none, in a fenced code
+block, written exactly as they should appear in the file: usually one catch-all
+line such as `* @maintainer` or `* @org/team`. `codeowners` copies the block and
+nothing else, so notes for people go outside it. Write `none` if the repo
+deliberately has no code owners. Every owner must have write access to the repo
+(a team must also be visible), or GitHub skips it without saying so;
+`codeowners` checks that before writing the file. Do not name a bot or the
+identity your agents run as: an owner is the person a merge gate waits for, and
+an agent cannot be that person for its own changes.
+
+A rule that requires review from Code Owners does nothing while the file is
+missing, which is why this section exists: it lets an agent that finds the gap
+close it with owners the project chose instead of ones it guessed.
+
+*Missing:* `codeowners` still checks the live file and reports what it finds.
+To add a missing file it derives one catch-all owner only when the repository
+is owned by a user account, and says it guessed. For an organization-owned
+repository it reports the missing file and adds nothing.
 
 ### `## Threat model` — required with `security-review`
 

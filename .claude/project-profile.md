@@ -136,6 +136,14 @@ never schedule a wake-up, self check-in or recurring poll; ask first if one is
 genuinely needed. Commit messages say when a change requires consumers to update
 their profile.
 
+## Code owners
+
+```
+* @cwinters8
+```
+
+Single maintainer, user-owned repo.
+
 ## Threat model
 
 What ships to parties we don't control is the package: skill text that agents
