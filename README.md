@@ -18,6 +18,7 @@ Shipping a change:
 | `security-review` | Security gate driven by the project's stated trust boundary, with per-stack reference modules |
 | `docs-currency` | Finds every doc a change invalidated, including the copies that only hold the wording the diff deleted |
 | `codeowners` | Checks that the CODEOWNERS file GitHub actually uses exists and parses, and adds a missing one through a PR with the owners the profile states |
+| `bot-identity` | Sends every GitHub write through the project's bot (a GitHub App) instead of the maintainer's login, never approves or merges, gates which repos the App may go on, and ships the `as-claude` token helper |
 
 Keeping the repo's inputs honest:
 

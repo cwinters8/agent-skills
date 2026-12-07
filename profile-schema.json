@@ -116,6 +116,20 @@
       "fallback": "Push the branch and open a PR ready for review with whatever GitHub tooling the session has."
     },
     {
+      "heading": "Bot identity",
+      "required": false,
+      "readBy": [
+        "bot-identity",
+        "pr-preflight",
+        "code-review",
+        "pr-review",
+        "review-sweep",
+        "pr-review-cycle"
+      ],
+      "supplies": "The command prefix that runs one command as the project's bot (a GitHub App) with a token for one repository, the bot's login, and where the prefix can run, or 'none' if the project deliberately writes as the session's own identity.",
+      "fallback": "Writes go out as the session's own identity. No session approves, requests changes, dismisses a review or merges either way."
+    },
+    {
       "heading": "Code owners",
       "required": false,
       "readBy": [

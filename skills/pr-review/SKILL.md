@@ -36,6 +36,11 @@ GitHub access varies by environment. Where the `mcp__github__*` tools are
 present, use them, because some sessions have no `gh` CLI and block direct
 `api.github.com` calls. Load them via ToolSearch as needed.
 
+The one write this skill makes is §5's comment. Where the profile has
+`## Bot identity`, post it through that section's prefix, not with the MCP
+tools or a plain `gh`, which write as the session's own login; `bot-identity`
+§1 says why, and what to do when the prefix cannot run here.
+
 ## Project profile
 
 Read `.claude/project-profile.md` **at the PR's base SHA** (§3 says why). This
@@ -452,9 +457,14 @@ no longer has, and their line numbers no longer locate the code they cite.
 Report the review abandoned (§6).
 
 Post exactly one conversation comment with `mcp__github__add_issue_comment`
-(or `gh pr comment` where the tools are absent). No inline comments and no
-review object: `review-sweep` closes conversation comments with its `Re:` form,
-and a second shape of reviewer would need a second set of rules there.
+(or `gh pr comment` where the tools are absent), or through the
+`## Bot identity` prefix where the profile has one
+(`<prefix> gh api repos/<owner>/<repo>/issues/<n>/comments -F body=@<file>`).
+No inline comments and no review object, from any identity: a review object
+that approves would count as a GitHub approval, and from a session holding the
+maintainer's login it would be theirs (`bot-identity` §2). Besides that,
+`review-sweep` closes conversation comments with its `Re:` form, and a second
+shape of reviewer would need a second set of rules there.
 
 **The heading is `### PR review` and nothing else.** Every review the routing
 named gets one `####` subsection headed with that review's name, e.g. `#### Code

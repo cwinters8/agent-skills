@@ -1,0 +1,165 @@
+// `skills/bot-identity/as-claude`: the helper that runs one command as a GitHub
+// App's bot. Every test points it at a throwaway config directory, and the ones
+// that get past its local checks run against a stub `curl` on PATH, so nothing
+// here reaches GitHub or reads a real key.
+
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const helper = join(repo, 'skills', 'bot-identity', 'as-claude');
+
+const has = (tool) => spawnSync('sh', ['-c', `command -v ${tool}`]).status === 0;
+const tools = ['bash', 'jq', 'openssl'].every(has);
+
+let scratch;
+let config;
+let bin;
+let log;
+
+beforeEach(() => {
+  scratch = realpathSync(mkdtempSync(join(tmpdir(), 'agent-skills-as-claude-')));
+  config = join(scratch, 'config');
+  bin = join(scratch, 'bin');
+  log = join(scratch, 'curl.log');
+  mkdirSync(config, { mode: 0o700 });
+  mkdirSync(bin);
+});
+
+afterEach(() => rmSync(scratch, { recursive: true, force: true }));
+
+const configure = ({ owners = 'acme\n', keyMode = 0o600, ident = true } = {}) => {
+  if (owners !== null) writeFileSync(join(config, 'owners'), owners);
+  writeFileSync(join(config, 'app_id'), '12345\n');
+  const key = join(config, 'key.pem');
+  const gen = spawnSync('openssl', ['genrsa', '-out', key, '2048'], { stdio: 'ignore' });
+  assert.equal(gen.status, 0, 'openssl genrsa failed');
+  chmodSync(key, keyMode);
+  if (ident) writeFileSync(join(config, 'bot_ident'), 'bot[bot]\n1+bot[bot]@users.noreply.github.com\n');
+};
+
+// A curl that answers the three calls the helper makes and logs each call's
+// argv and stdin, so a test can see what reached the command line.
+const stubCurl = () => {
+  const stub = join(bin, 'curl');
+  writeFileSync(
+    stub,
+    `#!/usr/bin/env bash
+stdin=$(cat)
+printf 'ARGV %s\\n' "$*" >> "${log}"
+printf 'STDIN %s\\n' "$stdin" >> "${log}"
+case "$*" in
+  *"GET https://api.github.com/repos/"*"/installation"*) echo '{"id":7}' ;;
+  *"POST https://api.github.com/app/installations/7/access_tokens"*) echo '{"token":"ghs_stubtoken"}' ;;
+  *"DELETE https://api.github.com/installation/token"*) ;;
+  *) echo "unexpected call: $*" >&2; exit 22 ;;
+esac
+`,
+  );
+  chmodSync(stub, 0o755);
+};
+
+const run = (args) =>
+  spawnSync('bash', [helper, ...args], {
+    encoding: 'utf8',
+    env: {
+      PATH: `${bin}:${process.env.PATH}`,
+      HOME: scratch,
+      AS_CLAUDE_DIR: config,
+      GITHUB_TOKEN: 'should-not-leak',
+    },
+  });
+
+test('no arguments prints usage', { skip: !tools }, () => {
+  const r = run([]);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /usage: as-claude/);
+});
+
+for (const slug of ['acme', 'acme/', '/widgets', 'acme/widgets/x', 'acme/../x', 'acme/..', '../widgets', 'acme/wid gets', 'acme/w;id']) {
+  test(`refuses the malformed repository ${JSON.stringify(slug)}`, { skip: !tools }, () => {
+    configure();
+    const r = run([slug, 'true']);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, /bad repository/);
+  });
+}
+
+test('refuses everything when the owners file is missing', { skip: !tools }, () => {
+  configure({ owners: null });
+  const r = run(['acme/widgets', 'true']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /missing .*owners/);
+});
+
+test('refuses everything when the owners file lists nobody', { skip: !tools }, () => {
+  configure({ owners: '# nobody yet\n\n' });
+  const r = run(['acme/widgets', 'true']);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /owner 'acme' is not in/);
+});
+
+test('refuses an owner the owners file does not list', { skip: !tools }, () => {
+  configure({ owners: 'acme\n' });
+  const r = run(['evil/widgets', 'true']);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /owner 'evil' is not in/);
+});
+
+test('refuses a key that others can read', { skip: !tools }, () => {
+  configure({ keyMode: 0o644 });
+  const r = run(['acme/widgets', 'true']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /readable by others/);
+});
+
+test('matches owners case-insensitively and ignores comments', { skip: !tools }, () => {
+  configure({ owners: '# the maintainer\n  ACME  # org\n' });
+  stubCurl();
+  const r = run(['acme/widgets']);
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('runs the command as the bot, keeps the bearer off argv, and revokes the token', { skip: !tools }, () => {
+  configure();
+  stubCurl();
+  const r = run([
+    'acme/widgets',
+    'sh',
+    '-c',
+    'printf "%s|%s|%s|%s" "$GH_TOKEN" "${GITHUB_TOKEN-unset}" "$GIT_AUTHOR_NAME" "$GIT_COMMITTER_EMAIL"; exit 3',
+  ]);
+  assert.equal(r.status, 3, 'the command exit status passes through');
+  assert.equal(r.stdout, 'ghs_stubtoken|unset|bot[bot]|1+bot[bot]@users.noreply.github.com');
+
+  const calls = readFileSync(log, 'utf8');
+  const argv = calls.split('\n').filter((l) => l.startsWith('ARGV '));
+  assert.equal(argv.length, 3);
+  assert.match(argv[0], /GET https:\/\/api\.github\.com\/repos\/acme\/widgets\/installation/);
+  assert.match(argv[1], /POST https:\/\/api\.github\.com\/app\/installations\/7\/access_tokens/);
+  assert.match(argv[1], /"repositories":\["widgets"\]/);
+  assert.match(argv[2], /DELETE https:\/\/api\.github\.com\/installation\/token/);
+  for (const line of argv) assert.doesNotMatch(line, /Bearer|ghs_stubtoken|eyJ/);
+  assert.match(calls, /STDIN header = "Authorization: Bearer ghs_stubtoken"/);
+});
+
+test('revokes the token when only checking access', { skip: !tools }, () => {
+  configure();
+  stubCurl();
+  const r = run(['acme/widgets']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(readFileSync(log, 'utf8'), /DELETE https:\/\/api\.github\.com\/installation\/token/);
+});

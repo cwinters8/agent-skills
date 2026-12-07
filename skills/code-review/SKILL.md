@@ -37,6 +37,14 @@ GitHub access varies by environment. Where the `mcp__github__*` tools are
 present, use them — some sessions have no `gh` CLI and block direct
 `api.github.com` calls. Load them via ToolSearch as needed.
 
+The one write this skill makes is PR mode's comment. Where the profile has
+`## Bot identity`, post it through that section's prefix
+(`<prefix> gh api repos/<owner>/<repo>/issues/<n>/comments -F body=@<file>`),
+not with the MCP tools, which write as the session's own login; `bot-identity`
+§1 says why, and what to do when the prefix cannot run here. A review is always
+that comment, never a GitHub review object, from any identity (`bot-identity`
+§2).
+
 ## Modes
 
 **Local diff (default, no argument).** Review the branch diff against its base

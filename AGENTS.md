@@ -20,7 +20,7 @@ Concretely, a skill must never name:
 The mechanical check before committing:
 
 ```sh
-grep -rniE '\b(sprite|locker|supabase|postgrest|expo|eas|cwinters8|nordvpn|tinyproxy|hostinger|digitalocean|droplet|doppler|opentofu)\b' \
+grep -rniE '\b(sprite|locker|supabase|postgrest|expo|eas|cwinters8|nordvpn|tinyproxy|hostinger|digitalocean|droplet|doppler|opentofu|smtb|flydev|showmethebots)\b' \
   skills/ --include=SKILL.md --exclude-dir=skills-adopt
 ```
 
