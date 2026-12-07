@@ -180,7 +180,10 @@ rulesets.
    admin access, so a 403 there means *unknown*, not *off*, and the report says
    which.
 3. **CODEOWNERS exists, parses, and names only people.** Run `codeowners` in
-   check-only mode. With no file, or a file GitHub cannot use, the code owner
+   check-only mode. Where it is not vendored, check by hand and say so: GitHub
+   uses the first of `.github/CODEOWNERS`, `CODEOWNERS` and `docs/CODEOWNERS`
+   on the default branch, `gh api "repos/<owner>/<repo>/codeowners/errors"`
+   must return no errors, and no owner may be a login ending in `[bot]`. With no file, or a file GitHub cannot use, the code owner
    rule above has nobody to require and passes every PR, while its settings
    page still shows it on. Then a single approval from any account with write
    access satisfies the rule, the bot's own included on a PR it did not
@@ -229,7 +232,6 @@ should handle the key:
 install -m 0755 .claude/skills/bot-identity/as-claude ~/.local/bin/as-claude
 mkdir -p -m 0700 ~/.config/as-claude
 # key.pem (chmod 600), app_id and owners go in ~/.config/as-claude
-gh auth setup-git    # so git pushes with the GH_TOKEN the helper exports
 as-claude <owner>/<repo> && echo ok
 ```
 
@@ -241,6 +243,11 @@ What the helper guarantees, and why each matters:
 - **An owners allowlist, with no default.** An App that is installable by any
   account can be installed on a stranger's repository. The list is what says
   this machine acts only where its maintainer meant it to.
+- **Git cannot go around the token.** For the command's duration it rewrites
+  GitHub SSH remotes to https and makes `gh` the only credential helper for
+  github.com, so a clone whose `origin` is an SSH URL, or a machine with a
+  stored credential, still pushes as the bot. It needs `curl`, `jq`, `openssl`
+  and `gh` on the machine.
 - **The token lives as long as the command.** It is revoked when the command
   exits, rather than living out GitHub's hour.
 - **No secret on a command line.** The JWT and the token reach `curl` on stdin,

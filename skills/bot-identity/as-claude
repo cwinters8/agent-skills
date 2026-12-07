@@ -15,9 +15,12 @@
 #   2. Signs a five-minute JWT with the App's key and mints an installation
 #      token limited to that one repository. The token can do what the App's
 #      installation permissions allow, on that repository and nothing else.
-#   3. Runs <command> with the token as GH_TOKEN (gh reads it, and so does git
-#      when gh is its credential helper: `gh auth setup-git`) and with the bot as
-#      git author and committer.
+#   3. Runs <command> with the token as GH_TOKEN and with the bot as git author
+#      and committer. For git, it also adds command-scoped config (GIT_CONFIG_*)
+#      that rewrites GitHub SSH remotes to https and makes `gh auth
+#      git-credential` the only https credential helper for github.com, so a
+#      push cannot go out over SSH, or through a stored credential, as the
+#      person whose keys and logins this machine holds.
 #   4. Revokes the token when <command> exits, so it lives as long as the
 #      command, not the hour GitHub would otherwise give it.
 #
@@ -77,7 +80,8 @@ key=$dir/key.pem
 # ls -l rather than stat, whose flags differ between GNU and BSD. The mode
 # string's group and other fields must be empty.
 case "$(ls -lL "$key")" in
-  -???------*) ;;
+  # A trailing + marks an ACL, which can grant read to others the mode hides.
+  -???------[!+]*) ;;
   *) die "$key is readable by others than its owner: chmod 600 it" ;;
 esac
 app_id=$(tr -d '[:space:]' < "$dir/app_id")
@@ -98,10 +102,12 @@ jwt="$jwt_head.$jwt_body.$jwt_sig"
 
 # call <bearer> <method> <path> [json]
 # The bearer goes to curl on stdin as a config line, never on its command line,
-# where any process on the machine could read it from the process table.
+# where any process on the machine could read it from the process table. -q,
+# which must come first, skips ~/.curlrc: a verbose or trace line there would
+# print the bearer.
 call() {
   printf 'header = "Authorization: Bearer %s"\n' "$1" |
-    curl -fsS -K - -X "$2" "$api$3" \
+    curl -q -fsS -K - -X "$2" "$api$3" \
       -H "Accept: application/vnd.github+json" \
       -H "X-GitHub-Api-Version: 2022-11-28" \
       ${4:+-H "Content-Type: application/json" -d "$4"}
@@ -128,10 +134,24 @@ else
 fi
 [ -n "${name:-}" ] && [ -n "${email:-}" ] || die "$dir/bot_ident needs a name line and an email line"
 
+# Command-scoped git config, appended after any the caller already set. It
+# outranks every config file, so neither a remote's SSH URL nor a credential
+# helper the user configured can carry a push past the bot's token.
+n=${GIT_CONFIG_COUNT:-0}
+case "$n" in ''|*[!0-9]*) die "GIT_CONFIG_COUNT is not a number" ;; esac
+gitcfg=()
+add_cfg() { gitcfg+=("GIT_CONFIG_KEY_$n=$1" "GIT_CONFIG_VALUE_$n=$2"); n=$((n + 1)); }
+add_cfg url.https://github.com/.insteadOf git@github.com:
+add_cfg url.https://github.com/.insteadOf ssh://git@github.com/
+add_cfg url.https://github.com/.insteadOf git://github.com/
+add_cfg credential.helper ''
+add_cfg credential.https://github.com.helper '!gh auth git-credential'
+
 # Not exec: the trap above has to run after the command to revoke the token.
 status=0
 env -u GITHUB_TOKEN GH_TOKEN="$token" \
   GIT_AUTHOR_NAME="$name" GIT_AUTHOR_EMAIL="$email" \
   GIT_COMMITTER_NAME="$name" GIT_COMMITTER_EMAIL="$email" \
+  "${gitcfg[@]}" GIT_CONFIG_COUNT="$n" \
   "$@" || status=$?
 exit "$status"

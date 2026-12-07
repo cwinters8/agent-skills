@@ -156,6 +156,55 @@ test('runs the command as the bot, keeps the bearer off argv, and revokes the to
   assert.match(calls, /STDIN header = "Authorization: Bearer ghs_stubtoken"/);
 });
 
+test('git pushes through https and gh even from an SSH remote, keeping the caller git config', { skip: !tools || !has('git') }, () => {
+  configure();
+  stubCurl();
+  const work = join(scratch, 'work');
+  mkdirSync(work);
+  assert.equal(spawnSync('git', ['init', '-q', work]).status, 0);
+  assert.equal(spawnSync('git', ['-C', work, 'remote', 'add', 'origin', 'git@github.com:acme/widgets.git']).status, 0);
+  const r = spawnSync(
+    'bash',
+    [
+      helper,
+      'acme/widgets',
+      'sh',
+      '-c',
+      'git -C "$1" remote get-url --push origin; git config --get-all credential.helper | tail -1; git config --get credential.https://github.com.helper; git config --get caller.kept',
+      'sh',
+      work,
+    ],
+    {
+      encoding: 'utf8',
+      env: {
+        PATH: `${bin}:${process.env.PATH}`,
+        HOME: scratch,
+        AS_CLAUDE_DIR: config,
+        GIT_CONFIG_COUNT: '1',
+        GIT_CONFIG_KEY_0: 'caller.kept',
+        GIT_CONFIG_VALUE_0: 'yes',
+      },
+    },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.stdout.trim().split('\n'), [
+    'https://github.com/acme/widgets.git',
+    '', // the last general helper is the empty reset, which drops every configured one
+    '!gh auth git-credential',
+    'yes',
+  ]);
+});
+
+test('refuses a key whose ACL may grant others read', { skip: !tools }, () => {
+  configure();
+  const ls = join(bin, 'ls');
+  writeFileSync(ls, '#!/usr/bin/env bash\necho "-rw-------+ 1 u g 1675 Jan  1 00:00 $2"\n');
+  chmodSync(ls, 0o755);
+  const r = run(['acme/widgets', 'true']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /readable by others/);
+});
+
 test('revokes the token when only checking access', { skip: !tools }, () => {
   configure();
   stubCurl();

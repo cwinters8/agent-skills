@@ -26,10 +26,13 @@ verdict. For the same reason a bare 👎 does not close a comment here; decline
 with a one-line reply.
 
 No review bot is installed, so `review-sweep` posts no review-round requests
-here. A `code-review` or `pr-review` clean report for the head also counts as a verdict, but
-only from the session's own account or a write collaborator (`review-sweep`
-**Trusted authors**): this is a public repo, and the maintainer cannot approve their own PRs, so
-that report is the whole gate.
+here. (`smtb-claude[bot]` under `## Bot identity` is the identity sessions write
+as, not a reviewer.) A `code-review` or `pr-review` clean report for the head
+also counts as a verdict, but only from a trusted author (`review-sweep`
+**Trusted authors**): the session's own account, the bot login in
+`## Bot identity`, or a write collaborator. Sessions open PRs as the bot, so the
+maintainer is not their author and approves them as code owner; `main`
+requires that approval, and a clean report never stands in for it.
 
 ## Mechanical checks
 

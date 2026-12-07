@@ -68,7 +68,7 @@ in their report that they guessed.
 
 ### `## Repo` — required
 
-Read by `code-review`, `review-sweep`, `pr-review`, `codeowners`.
+Read by `code-review`, `review-sweep`, `pr-review`, `codeowners`, `bot-identity`.
 
 `owner/repo`, visibility, the collaborator model, and the review bot if one is
 installed. `code-review` builds permalinks from `owner/repo`. The collaborator
@@ -219,7 +219,7 @@ diverges from the generic rule.
 
 ### `## Ship` — optional
 
-Read by `pr-preflight`, `codeowners`.
+Read by `pr-preflight`, `codeowners`, `bot-identity`.
 
 How this project pushes and opens PRs: branch naming, draft or not, which tooling
 to use (some environments have no `gh` CLI), and what to do after opening.
@@ -266,7 +266,7 @@ owner says the maintainer will need a bypass to approve its PR.
 
 ### `## Code owners` — optional
 
-Read by `codeowners`.
+Read by `codeowners`, `bot-identity`.
 
 The CODEOWNERS rules this repo should have when it has none, in a fenced code
 block, written exactly as they should appear in the file: usually one catch-all

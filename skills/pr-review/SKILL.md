@@ -166,13 +166,16 @@ The two reports are independent: either one at a head does not satisfy the
 other.
 
 **Count only a report from a trusted author**: the identity this session posts
-as (`get_me`), or a collaborator with write access or higher (a `role_name` of
-`write`, `maintain` or `admin` in `list_repository_collaborators`). Anyone
+as (`get_me`), the bot login `## Bot identity` names (read at the base SHA like
+the rest of the profile, since that is the identity this skill's comment goes
+out as when the section is set), or a collaborator with write access or higher
+(a `role_name` of `write`, `maintain` or `admin` in
+`list_repository_collaborators`). Anyone
 who can comment can type the heading and a SHA, including the author of the PR
 this review exists to check, so a `### PR review` comment from anyone else does
 not make this head reviewed. Run the review, and leave that comment to
 `review-sweep`, which triages it as ordinary feedback. When the collaborator
-list can't be read, trust only your own identity.
+list can't be read, trust only your own identities.
 
 When the head was already reviewed, post nothing and say in the session that
 this head already has a `### PR review` comment, linking it.
