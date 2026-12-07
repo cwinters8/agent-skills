@@ -34,7 +34,9 @@ their decision; this skill reports what is wrong with it and proposes a change.
 (`pr-review`, or any run told it is report-only) runs step 1 and stops: it
 reports a missing file as a finding, with the file it would have written, and
 pushes, branches and opens nothing. A reviewer that opens PRs is acting on a
-repository it was only asked to read.
+repository it was only asked to read. What the check finds on the base branch
+is the repository's state, not the reviewed change, so the caller reports it
+as a note and not as a finding against the PR (`pr-review` says how).
 
 ## Project profile
 
@@ -42,7 +44,7 @@ Read `.claude/project-profile.md`:
 
 | Section | What it supplies here |
 | --- | --- |
-| `## Code owners` | The rules to write when the repo has no file, usually a single catch-all line, or `none` when the repo deliberately has no code owners |
+| `## Code owners` | The rules to write when the repo has no file, in a fenced code block (usually one catch-all line), or `none` when the repo deliberately has no code owners |
 | `## Repo` | `owner/repo` |
 | `## Ship` | How to name the branch and open the PR |
 
@@ -205,7 +207,11 @@ in the report instead, and make it only when asked.
 2. **Write `.github/CODEOWNERS`.** Put it in `.github/` because GitHub looks
    there first, so a stray `CODEOWNERS` added later at the root or in `docs/`
    cannot silently replace it. Start with a comment saying where the rules came
-   from, then the rules exactly as the profile states them. If they have no
+   from, then the contents of the fenced code block in `## Code owners`, exactly
+as written there. Prose around the block is notes for people, not rules: copy
+none of it. If the section holds rules but no fenced block, stop and report
+that, rather than guess which lines are rules; a stray sentence in the file is
+a line GitHub skips. If they have no
    catch-all, or do not cover the CODEOWNERS file, say so in the PR
    description rather than adding lines the project did not choose.
 

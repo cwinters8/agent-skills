@@ -138,7 +138,11 @@ their profile.
 
 ## Code owners
 
-`* @cwinters8`. Single maintainer, user-owned repo.
+```
+* @cwinters8
+```
+
+Single maintainer, user-owned repo.
 
 ## Threat model
 

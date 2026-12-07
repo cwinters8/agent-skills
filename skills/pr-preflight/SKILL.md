@@ -105,7 +105,10 @@ Review the diff yourself against the profile:
   is missing and the skill can add one, it does so **on its own branch and
   PR**, never in this one: the file decides who reviews everything after it,
   so it should not ride along inside an unrelated change. Link that PR from
-  this one. If the skill is not vendored here, skip this and say so.
+  this one. What it reports about the base branch is the repository's state,
+  not this diff's, so it does not fail this preflight; only a problem in a
+  CODEOWNERS file or `## Code owners` that this diff changes does. If the
+  skill is not vendored here, skip this and say so.
 - **Docs currency** — run the `docs-currency` skill on the whole branch diff. It
   reads the profile sections it needs itself, and its rules are not restated
   here: a second copy drifts, and the clause it drops is the one that mattered.

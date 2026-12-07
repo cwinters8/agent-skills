@@ -231,10 +231,11 @@ tooling the session has.
 
 Read by `codeowners`.
 
-The CODEOWNERS rules this repo should have when it has none, written exactly as
-they should appear in the file: usually one catch-all line such as
-`* @maintainer` or `* @org/team`. Write `none` if the repo deliberately has no
-code owners. Every owner must have write access to the repo (a team must also
+The CODEOWNERS rules this repo should have when it has none, in a fenced code
+block, written exactly as they should appear in the file: usually one catch-all
+line such as `* @maintainer` or `* @org/team`. `codeowners` copies the block and
+nothing else, so notes for people go outside it. Write `none` if the repo
+deliberately has no code owners. Every owner must have write access to the repo (a team must also
 be visible), or GitHub skips it without saying so; `codeowners` checks that
 before writing the file. Do not name a bot or the identity your agents run as:
 an owner is the person a merge gate waits for, and an agent cannot be that

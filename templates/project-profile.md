@@ -115,9 +115,11 @@ TODO
 
 ## Code owners
 
-<!-- The CODEOWNERS rules this repo should have when it has none, exactly as
-     they should appear in the file, e.g. "* @maintainer". Owners need write
-     access. "none" if the repo deliberately has no code owners. Never a bot. -->
+<!-- The CODEOWNERS rules this repo should have when it has none, in a fenced
+     code block, exactly as they should appear in the file, e.g.
+     "* @maintainer". Only the block is copied; notes go outside it. Owners
+     need write access. "none" if the repo deliberately has no code owners.
+     Never a bot. -->
 
 TODO
 
