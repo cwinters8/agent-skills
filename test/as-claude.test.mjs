@@ -365,7 +365,7 @@ test('leaves git no askpass or terminal prompt to fall back on', { skip: !tools 
 test('refuses a netrc entry git would send for github.com', { skip: !tools }, () => {
   configure();
   stubCurl();
-  for (const entry of ['machine github.com login u password SECRET', 'machine API.GitHub.com login u password SECRET', 'default login u password SECRET', 'machine "github.com" login u password SECRET']) {
+  for (const entry of ['machine github.com login u password SECRET', 'machine API.GitHub.com login u password SECRET', 'default login u password SECRET', 'machine "github.com" login u password SECRET', 'machine github.com. login u password SECRET']) {
     writeFileSync(join(scratch, '.netrc'), `${entry}\n`);
     const r = run(['acme/widgets', 'true']);
     assert.equal(r.status, 1, entry);
@@ -394,6 +394,36 @@ test('checks the URL inside a transport-helper remote', { skip: !tools || !has('
   assert.equal(r.status, 1);
   assert.match(r.stderr, /carries credentials/);
   assert.doesNotMatch(r.stderr, /ghp_stub/);
+});
+
+test('reads :: as a transport helper only after scheme characters, as git does', { skip: !tools || !has('git') }, () => {
+  configure();
+  stubCurl();
+  const bad = gitRepo('https://x-access-token:ghp_stub@github.com/acme/::/../widgets.git');
+  const r = runIn(bad, ['true']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /carries credentials/);
+  assert.doesNotMatch(r.stderr, /ghp_stub/);
+  assert.equal(spawnSync('git', ['-C', bad, 'remote', 'set-url', 'origin', 'https://github.com/acme/::/../widgets.git']).status, 0);
+  const ok = runIn(bad, ['true']);
+  assert.equal(ok.status, 0, ok.stderr);
+});
+
+test('refuses credentials whatever spelling of the host a URL uses', { skip: !tools || !has('git') }, () => {
+  configure();
+  stubCurl();
+  const work = gitRepo('https://github.com/acme/widgets.git');
+  for (const url of [
+    'https://x-access-token:ghp_stub@github%2ecom/acme/widgets.git',
+    'https://x-access-token:ghp_stub@github.com./acme/widgets.git',
+    'https://x-access-token:ghp_stub@example.com/acme/widgets.git',
+  ]) {
+    assert.equal(spawnSync('git', ['-C', work, 'remote', 'set-url', 'origin', url]).status, 0);
+    const r = runIn(work, ['true']);
+    assert.equal(r.status, 1, url);
+    assert.match(r.stderr, /carries credentials/, url);
+    assert.doesNotMatch(r.stderr, /ghp_stub/, url);
+  }
 });
 
 test('reads a bot_ident whose last line has no newline', { skip: !tools }, () => {

@@ -196,27 +196,34 @@ export GIT_CONFIG_COUNT="$n"
 # (`remote get-url --all` and `--push --all` apply every rewrite, ours
 # included), and the header is looked up for each of them. Any other way of
 # pointing at another checkout is not checked.
+#
+# Both are refused whatever host the URL names. curl reads a host in more
+# spellings than a string test can follow (percent-encoded, a trailing dot, an
+# address), so deciding which URLs reach GitHub is a check that can be fooled,
+# and a command run as the bot has no business sending anyone's credentials to
+# any host.
 where=.
 if [ "${1:-}" = git ] && [ "${2:-}" = -C ] && [ -n "${3:-}" ]; then where=$3; fi
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 check_url() {
-  local url=$1 rest authority host
+  local url=$1 rest authority
   # A transport-helper URL (https::https://...) hands the URL after :: to
-  # git-remote-https, credentials and all, so check that URL.
-  case "$url" in [A-Za-z]*::*) url=${url#*::} ;; esac
+  # git-remote-https, credentials and all, so check that URL. git reads it as
+  # one only when everything before the first :: is scheme characters, so
+  # strip only then: https://tok@host/a/::/../r is a plain https URL.
+  case "$url" in
+    *::*) case "${url%%::*}" in ''|*[!A-Za-z0-9+.-]*) ;; *) url=${url#*::} ;; esac ;;
+  esac
   case "$(lower "$url")" in http://*|https://*) ;; *) return 0 ;; esac
   rest=${url#*://}
   # curl ends the authority at the first /, ? or #, so this must too, or a
   # URL like https://tok@github.com#@x/ would hide its credentials.
   authority=${rest%%[/?#]*}
-  host=$(lower "${authority##*@}")
-  host=${host%%:*}
-  case "$host" in github.com|*.github.com) ;; *) return 0 ;; esac
   case "$authority" in
-    *@*) die "a remote URL git would use for github.com carries credentials (from the remote or an insteadOf), which would push as whoever they name: remove them" ;;
+    *@*) die "a remote URL git would use carries credentials (from the remote or an insteadOf), which would push as whoever they name: remove them" ;;
   esac
   if [ -n "$(git -C "$where" config --get-urlmatch http.extraheader "$url" 2>/dev/null)" ]; then
-    die "git config sets an http.extraheader for a github.com remote URL, which would push as whoever it names: remove it"
+    die "git config sets an http.extraheader for a remote URL git would use, which would push as whoever it names: remove it"
   fi
 }
 if git -C "$where" rev-parse --git-dir >/dev/null 2>&1; then
@@ -234,7 +241,7 @@ check_url "https://github.com/$owner/$repo"
 check_url "https://github.com/$owner/$repo.git"
 # And every rewrite base in the config git will read, since a push by URL
 # applies pushInsteadOf without any remote to expand it through: a base that
-# carries credentials for github.com is refused wherever it would apply.
+# carries credentials is refused wherever it would apply.
 while IFS= read -r key; do
   base=${key#url.}
   base=${base%.*}
@@ -248,7 +255,7 @@ for netrc in ${NETRC:+"$NETRC"} "$HOME/.netrc" "$HOME/_netrc"; do
   [ -r "$netrc" ] || continue
   # curl accepts quoted tokens (machine "github.com"), so drop the quotes.
   if tr -s '[:space:]' '\n' < "$netrc" | tr -d '"\\' | tr '[:upper:]' '[:lower:]' |
-    awk 'prev == "machine" && ($0 == "github.com" || $0 ~ /\.github\.com$/) { hit = 1 } $0 == "default" { hit = 1 } { prev = $0 } END { exit !hit }'; then
+    awk 'prev == "machine" && $0 ~ /(^|\.)github\.com\.?$/ { hit = 1 } $0 == "default" { hit = 1 } { prev = $0 } END { exit !hit }'; then
     die "$netrc has an entry for github.com (or a default one), which git would send instead of the bot's token: remove it"
   fi
 done
