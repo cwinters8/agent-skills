@@ -31,10 +31,10 @@ It does not rewrite an existing file. Ownership someone already wrote down is
 their decision; this skill reports what is wrong with it and proposes a change.
 
 **Check only, when the caller says so.** A review of someone else's PR
-(`pr-review`, or any run told it is report-only) runs step 1 (and step 3 when
-the change touches code owners) and stops: it reports a missing file with the
-file it would have written, and pushes, branches and opens nothing. A reviewer that opens PRs is acting on a
-repository it was only asked to read. What the check finds on the base branch
+(`pr-review`, or any run told it is report-only) runs §1 (and §3 when the
+change touches code owners) and stops: it reports a missing file with the
+file it would have written, and pushes, branches and opens nothing. A
+reviewer that opens PRs is acting on a repository it was only asked to read. What the check finds on the base branch
 is the repository's state, not the reviewed change, so the caller reports it
 as a note and not as a finding against the PR (`pr-review` says how).
 
@@ -275,9 +275,9 @@ pushed branch in a preflight. The errors API reads only what GitHub has, so a
 preflight that has not pushed yet runs this right after its ship step pushes,
 and fixes and pushes again if it fails, before calling the PR ready.
 
-1. Check steps 2 to 4 with `ref=<change ref>`: which file would be live, what
+1. Run §1 steps 2 to 4 with `ref=<change ref>`: which file would be live, what
    GitHub could not parse, and what the rules cover.
-2. When `## Code owners` changed, verify every owner it now names as in Add
+2. When `## Code owners` changed, verify every owner it now names as in §2
    step 1, and refuse a bot as above.
 3. Compare with the base: a change that deletes the live file, moves it so a
    different file becomes live, or adds a file that a higher-precedence file
@@ -287,7 +287,7 @@ and fixes and pushes again if it fails, before calling the PR ready.
 returns at the change's ref, an owner that fails verification, a shadowed or
 deleted live file, and a lost catch-all are findings against the change. The
 base having no file is not: that is usually the very gap this change closes,
-including on the PR this skill opens itself. Step 6's in-flight search is not
+including on the PR this skill opens itself. §1 step 6's in-flight search is not
 run either, since the change being checked is itself one of the open PRs it
 would find.
 
