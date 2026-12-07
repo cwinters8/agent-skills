@@ -462,6 +462,47 @@ test('checks a URL a branch names directly instead of a remote', { skip: !tools 
   assert.equal(ok.status, 0, ok.stderr);
 });
 
+test('checks legacy remotes in $GIT_DIR/remotes and $GIT_DIR/branches', { skip: !tools || !has('git') }, () => {
+  configure();
+  stubCurl();
+  const work = gitRepo('https://github.com/acme/widgets.git');
+  const files = [
+    ['remotes', 'old', 'URL: https://x-access-token:ghp_stub@github.com/acme/widgets.git\nPush: refs/heads/main\n'],
+    ['branches', 'older', 'https://x-access-token:ghp_stub@github.com/acme/widgets.git#main\n'],
+  ];
+  for (const [dir, name, body] of files) {
+    mkdirSync(join(work, '.git', dir), { recursive: true });
+    const path = join(work, '.git', dir, name);
+    writeFileSync(path, body);
+    const r = runIn(work, ['true']);
+    assert.equal(r.status, 1, dir);
+    assert.match(r.stderr, /carries credentials/, dir);
+    assert.doesNotMatch(r.stderr, /ghp_stub/, dir);
+    rmSync(path);
+  }
+  const ok = runIn(work, ['true']);
+  assert.equal(ok.status, 0, ok.stderr);
+});
+
+test('checks the remotes of each submodule a push could recurse into', { skip: !tools || !has('git') }, () => {
+  configure();
+  stubCurl();
+  const work = gitRepo('https://github.com/acme/widgets.git');
+  const g = (...a) => spawnSync('git', a, { encoding: 'utf8', env: { ...process.env, HOME: scratch } });
+  const lib = join(scratch, 'lib');
+  assert.equal(g('init', '-q', lib).status, 0);
+  assert.equal(g('-C', lib, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'x').status, 0);
+  const add = g('-C', work, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'lib');
+  assert.equal(add.status, 0, add.stderr);
+  const ok = runIn(work, ['true']);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(g('-C', join(work, 'lib'), 'remote', 'set-url', 'origin', 'https://x-access-token:ghp_stub@github.com/acme/lib.git').status, 0);
+  const r = runIn(work, ['true']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /carries credentials/);
+  assert.doesNotMatch(r.stderr, /ghp_stub/);
+});
+
 test('reads a bot_ident whose last line has no newline', { skip: !tools }, () => {
   configure();
   stubCurl();

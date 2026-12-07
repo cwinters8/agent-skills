@@ -194,7 +194,8 @@ export GIT_CONFIG_COUNT="$n"
 # command runs in: the current directory, or the directory of a leading
 # `git -C <dir>`. The URLs checked are the ones git will actually use
 # (`remote get-url --all` and `--push --all` apply every rewrite, ours
-# included), and the header is looked up for each of them. Any other way of
+# included), and the header is looked up for each of them. The same goes for
+# each initialized submodule, which a push can recurse into. Any other way of
 # pointing at another checkout is not checked.
 #
 # Both are refused whatever host the URL names. curl reads a host in more
@@ -229,36 +230,60 @@ check_url() {
     die "git config sets an http.extraheader for a remote URL git would use, which would push as whoever it names: remove it"
   fi
 }
-if git -C "$where" rev-parse --git-dir >/dev/null 2>&1; then
-  while IFS= read -r remote; do
-    [ -n "$remote" ] || continue
+# Checks one repository: every URL its remotes resolve to, and every rewrite
+# base its config holds. check_url reads $where for the header lookup.
+check_repo() {
+  where=$1
+  local remote url key base dir
+  if git -C "$where" rev-parse --git-dir >/dev/null 2>&1; then
+    # Remotes in config, plus legacy ones defined by a file in
+    # $GIT_DIR/remotes or $GIT_DIR/branches, which `git remote` does not list
+    # but push and fetch still use (and get-url still resolves).
+    while IFS= read -r remote; do
+      [ -n "$remote" ] || continue
+      while IFS= read -r url; do
+        check_url "$url"
+      done < <(git -C "$where" remote get-url --all "$remote" 2>/dev/null
+               git -C "$where" remote get-url --push --all "$remote" 2>/dev/null)
+    done < <(git -C "$where" remote 2>/dev/null
+             for dir in remotes branches; do
+               dir=$(git -C "$where" rev-parse --path-format=absolute --git-path "$dir" 2>/dev/null) || continue
+               [ -d "$dir" ] && ls -A "$dir"
+             done)
+    # branch.<b>.remote, branch.<b>.pushRemote and remote.pushDefault may hold
+    # a URL instead of a remote name (`git push -u <url> <branch>` writes one),
+    # and a plain push or fetch then uses it. Check each value as written and
+    # as insteadOf rewrites it; a remote name is not a URL and passes.
     while IFS= read -r url; do
+      [ -n "$url" ] || continue
       check_url "$url"
-    done < <(git -C "$where" remote get-url --all "$remote" 2>/dev/null
-             git -C "$where" remote get-url --push --all "$remote" 2>/dev/null)
-  done < <(git -C "$where" remote 2>/dev/null)
-  # branch.<b>.remote, branch.<b>.pushRemote and remote.pushDefault may hold a
-  # URL instead of a remote name (`git push -u <url> <branch>` writes one), and
-  # a plain push or fetch then uses it. Check each value as written and as
-  # insteadOf rewrites it; a remote name is not a URL and passes.
-  while IFS= read -r url; do
-    [ -n "$url" ] || continue
-    check_url "$url"
-    check_url "$(git -C "$where" ls-remote --get-url "$url" 2>/dev/null)"
-  done < <(git -C "$where" config --get-regexp '^(branch\..*\.(remote|pushremote)|remote\.pushdefault)$' 2>/dev/null | cut -d' ' -f2-)
-fi
+      check_url "$(git -C "$where" ls-remote --get-url "$url" 2>/dev/null)"
+    done < <(git -C "$where" config --get-regexp '^(branch\..*\.(remote|pushremote)|remote\.pushdefault)$' 2>/dev/null | cut -d' ' -f2-)
+  fi
+  # Every rewrite base in the config git will read, since a push by URL
+  # applies pushInsteadOf without any remote to expand it through: a base that
+  # carries credentials is refused wherever it would apply.
+  while IFS= read -r key; do
+    base=${key#url.}
+    base=${base%.*}
+    check_url "$base"
+  done < <(git -C "$where" config --name-only --get-regexp '^url\..*\.(push)?insteadof$' 2>/dev/null)
+}
+top=$where
+check_repo "$top"
 # The repository the command names is checked too, for a command that reaches
 # it by URL rather than through a remote.
 check_url "https://github.com/$owner/$repo"
 check_url "https://github.com/$owner/$repo.git"
-# And every rewrite base in the config git will read, since a push by URL
-# applies pushInsteadOf without any remote to expand it through: a base that
-# carries credentials is refused wherever it would apply.
-while IFS= read -r key; do
-  base=${key#url.}
-  base=${base%.*}
-  check_url "$base"
-done < <(git -C "$where" config --name-only --get-regexp '^url\..*\.(push)?insteadof$' 2>/dev/null)
+# A push can recurse into submodules (--recurse-submodules=on-demand, or
+# push.recurseSubmodules), and each is then pushed through its own remotes, so
+# every initialized submodule is checked the same way.
+if git -C "$top" rev-parse --git-dir >/dev/null 2>&1; then
+  while IFS= read -r sub; do
+    [ -n "$sub" ] && check_repo "$sub"
+  done < <(git -C "$top" submodule foreach --quiet --recursive pwd 2>/dev/null)
+fi
+where=$top
 
 # git lets curl read a netrc file, and curl sends a matching entry on the
 # first 401, before any credential helper is asked. An entry for github.com,
