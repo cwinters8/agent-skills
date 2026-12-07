@@ -72,8 +72,8 @@ reviewing something this session does not own.
   and a skill named in `## Local skills` may fix things too. Here, tell each one
   the run is report-only: edit nothing, and report each thing it would have fixed as
   a finding with its location and the fix. Those findings become that review's
-  subsection of the comment. `codeowners` is the exception to the last two
-  sentences: how its result is reported is the next bullet.
+  subsection of the comment. `codeowners` runs report-only too; only how its
+  result is reported differs, and the next bullet says how.
 - **`codeowners` is a note, never a finding.** Its check reads the base
   branch, not the diff, so what it reports is the repository's state, which
   this PR did not cause and cannot fix: a missing CODEOWNERS file is added in

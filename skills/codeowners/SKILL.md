@@ -31,12 +31,13 @@ It does not rewrite an existing file. Ownership someone already wrote down is
 their decision; this skill reports what is wrong with it and proposes a change.
 
 **Check only, when the caller says so.** A review of someone else's PR
-(`pr-review`, or any run told it is report-only) runs §1 (and §3 when the
-change touches code owners) and stops: it reports a missing file with the
-file it would have written, and pushes, branches and opens nothing. A
-reviewer that opens PRs is acting on a repository it was only asked to read. What the check finds on the base branch
-is the repository's state, not the reviewed change, so the caller reports it
-as a note and not as a finding against the PR (`pr-review` says how).
+(`pr-review`, or any run told it is report-only) runs §1 (and §3 when the change
+touches code owners) and stops: it reports a missing file with the file it
+would have written, and pushes, branches and opens nothing. A reviewer that
+opens PRs is acting on a repository it was only asked to read. What the check
+finds on the base branch is the repository's state, not the reviewed change, so
+the caller reports it as a note and not as a finding against the PR
+(`pr-review` says how).
 
 ## Project profile
 
@@ -44,7 +45,7 @@ Read `.claude/project-profile.md`:
 
 | Section | What it supplies here |
 | --- | --- |
-| `## Code owners` | The rules to write when the repo has no file, in a fenced code block (usually one catch-all line), or `none` when the repo deliberately has no code owners |
+| `## Code owners` | The rules to write when the repo has no file, in a fenced block, or `none` |
 | `## Repo` | `owner/repo` |
 | `## Ship` | How to name the branch and open the PR |
 
@@ -173,15 +174,31 @@ cannot be mistaken for a check that did not run.
 
 ## 2. Add, when there is no file
 
-Only when step 2 found no file, step 6 found no open PR, and the owners came
-from `## Code owners` or the user-account fallback above. When the file exists
-but has errors or gaps, do not add a second one: a second file is either
+Only when step 2 found no file, step 6 found no open PR, the change being
+worked on does not itself add a CODEOWNERS file, and the owners came from
+`## Code owners` or the user-account fallback above. A branch that adds the file is
+the fix already in progress; it is not on GitHub yet, so step 6 cannot see it,
+and a second PR would race it. Run §3 on that branch instead. When the file
+exists but has errors or gaps, do not add a second one: a second file is either
 shadowed or shadows the first, and both outcomes hide a rule. Propose the fix
 in the report instead, and make it only when asked.
 
 1. **Check every owner before writing it.** GitHub skips an owner it cannot
    assign without saying so at merge time, so an unchecked owner produces
    exactly the silent pass this skill exists to remove.
+
+   **Validate the owner's shape before it goes anywhere near a command.** The
+   owners may come from a PR's profile (§3), which on a public repository
+   anyone can write, and the commands below put the owner into a shell
+   command line. Only an owner matching one of these shapes is put into a
+   command:
+   - `@login` where `login` matches `^[A-Za-z0-9-]+$`;
+   - `@org/team` where `org` matches `^[A-Za-z0-9-]+$` and `team` matches
+     `^[A-Za-z0-9._-]+$`.
+
+   Anything else (an email address, quotes, `$`, backticks, spaces, a
+   semicolon) is never interpolated or run. Report it as a finding, quoted
+   verbatim in a code span, and treat it as failing verification.
    - A user (`@login`) must have write access or more:
 
      ```sh
