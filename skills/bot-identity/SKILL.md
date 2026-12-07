@@ -249,11 +249,12 @@ What the helper guarantees, and why each matters:
   as the bot, while a push that would reach GitHub over SSH some other way (a
   `pushInsteadOf`, an SSH host alias) fails with `transport 'ssh' not allowed`
   instead of going out with the maintainer's key. Configured credential
-  helpers and Authorization headers (`http.extraHeader`) are cleared, and in
-  the repository the command runs in (its directory, or a leading
-  `git -C <dir>`) the helper refuses to run while a github.com remote URL
-  carries credentials or a path-scoped Authorization header survives, since
-  git would send either instead of asking `gh`. A command aimed at some other
+  helpers, askpass programs, the terminal prompt and Authorization headers
+  (`http.extraHeader`) are cleared. And in the repository the command runs in
+  (its directory, or a leading `git -C <dir>`) the helper refuses to run while
+  a github.com URL git would actually use, after every `insteadOf` and
+  `pushInsteadOf`, carries credentials, or while an Authorization header still
+  matches one, since git would send either instead of asking `gh`. A command aimed at some other
   checkout is not checked, so run it from that checkout. It needs `curl`, `jq`,
   `openssl`, `git` and `gh` on the machine.
 - **The token lives as long as the command.** It is revoked when the command

@@ -23,7 +23,9 @@ const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const helper = join(repo, 'skills', 'bot-identity', 'as-claude');
 
 const has = (tool) => spawnSync('sh', ['-c', `command -v ${tool}`]).status === 0;
-const tools = ['bash', 'jq', 'openssl'].every(has);
+// The helper refuses to run without git and gh, so every test that gets past
+// its argument checks needs them too.
+const tools = ['bash', 'jq', 'openssl', 'git', 'gh'].every(has);
 
 let scratch;
 let config;
@@ -242,7 +244,7 @@ test('refuses to run where a github.com remote URL carries credentials', { skip:
   const work = gitRepo('https://x-access-token:ghp_stub@github.com/acme/widgets.git');
   const r = runIn(work, ['true']);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /remote URL carries credentials/);
+  assert.match(r.stderr, /carries credentials/);
   assert.doesNotMatch(r.stderr, /ghp_stub/);
   // The same check reaches a repository named by a leading git -C.
   const r2 = spawnSync('bash', [helper, 'acme/widgets', 'git', '-C', work, 'status'], {
@@ -251,7 +253,7 @@ test('refuses to run where a github.com remote URL carries credentials', { skip:
     env: { PATH: `${bin}:${process.env.PATH}`, HOME: scratch, AS_CLAUDE_DIR: config },
   });
   assert.equal(r2.status, 1);
-  assert.match(r2.stderr, /remote URL carries credentials/);
+  assert.match(r2.stderr, /carries credentials/);
 });
 
 test('clears unscoped and github.com-scoped extraheaders and refuses a path-scoped one', { skip: !tools || !has('git') }, () => {
@@ -277,6 +279,63 @@ test('passes the token by export, never as a command argument', () => {
   const source = readFileSync(helper, 'utf8');
   assert.doesNotMatch(source, /^\s*env\b[^\n]*GH_TOKEN=/m);
   assert.match(source, /^export GH_TOKEN="\$token"/m);
+});
+
+test('refuses a credentialed insteadOf and pushInsteadOf in the user config', { skip: !tools || !has('git') }, () => {
+  configure();
+  stubCurl();
+  const work = gitRepo('https://github.com/acme/widgets.git');
+  for (const key of ['insteadOf', 'pushInsteadOf']) {
+    writeFileSync(join(scratch, '.gitconfig'), `[url "https://x:SECRET@github.com/"]\n\t${key} = https://github.com/\n`);
+    const r = runIn(work, ['true']);
+    assert.equal(r.status, 1, key);
+    assert.match(r.stderr, /carries credentials/, key);
+    assert.doesNotMatch(r.stderr, /SECRET/, key);
+  }
+  // Also outside any repository, for a command that names the URL itself.
+  writeFileSync(join(scratch, '.gitconfig'), `[url "https://x:SECRET@github.com/"]\n\tinsteadOf = https://github.com/\n`);
+  const r2 = spawnSync('bash', [helper, 'acme/widgets', 'true'], {
+    cwd: scratch,
+    encoding: 'utf8',
+    env: { PATH: `${bin}:${process.env.PATH}`, HOME: scratch, AS_CLAUDE_DIR: config },
+  });
+  assert.equal(r2.status, 1, r2.stderr);
+  assert.match(r2.stderr, /carries credentials/);
+});
+
+test('refuses a header scoped to the clone URL with .git', { skip: !tools || !has('git') }, () => {
+  configure();
+  stubCurl();
+  const work = gitRepo('https://github.com/acme/widgets.git');
+  assert.equal(
+    spawnSync('git', ['-C', work, 'config', 'http.https://github.com/acme/widgets.git.extraheader', 'AUTHORIZATION: basic c3R1Yg==']).status,
+    0,
+  );
+  const r = runIn(work, ['true']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /http\.extraheader/);
+});
+
+test('leaves git no askpass or terminal prompt to fall back on', { skip: !tools || !has('git') }, () => {
+  configure();
+  stubCurl();
+  const r = spawnSync(
+    'bash',
+    [helper, 'acme/widgets', 'sh', '-c', 'printf "%s|%s|%s|%s" "${GIT_ASKPASS-unset}" "${SSH_ASKPASS-unset}" "$GIT_TERMINAL_PROMPT" "$(git config core.askPass)"'],
+    {
+      cwd: scratch,
+      encoding: 'utf8',
+      env: {
+        PATH: `${bin}:${process.env.PATH}`,
+        HOME: scratch,
+        AS_CLAUDE_DIR: config,
+        GIT_ASKPASS: '/bin/echo',
+        SSH_ASKPASS: '/bin/echo',
+      },
+    },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, 'unset|unset|0|');
 });
 
 test('refuses a key whose ACL may grant others read', { skip: !tools }, () => {
