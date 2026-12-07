@@ -26,10 +26,13 @@ verdict. For the same reason a bare 👎 does not close a comment here; decline
 with a one-line reply.
 
 No review bot is installed, so `review-sweep` posts no review-round requests
-here. A `code-review` or `pr-review` clean report for the head also counts as a verdict, but
-only from the session's own account or a write collaborator (`review-sweep`
-**Trusted authors**): this is a public repo, and the maintainer cannot approve their own PRs, so
-that report is the whole gate.
+here. (`smtb-claude[bot]` under `## Bot identity` is the identity sessions write
+as, not a reviewer.) A `code-review` or `pr-review` clean report for the head
+also counts as a verdict, but only from a trusted author (`review-sweep`
+**Trusted authors**): the session's own account, the bot login in
+`## Bot identity`, or a write collaborator. Sessions open PRs as the bot, so the
+maintainer is not their author and approves them as code owner; `main`
+requires that approval, and a clean report never stands in for it.
 
 ## Mechanical checks
 
@@ -37,7 +40,7 @@ that report is the whole gate.
   defect; hits under `skills/security-review/references/` need judgment.
 
   ```sh
-  grep -rniE '\b(sprite|locker|supabase|postgrest|expo|eas|cwinters8|nordvpn|tinyproxy|hostinger|digitalocean|droplet|doppler|opentofu)\b' \
+  grep -rniE '\b(sprite|locker|supabase|postgrest|expo|eas|cwinters8|nordvpn|tinyproxy|hostinger|digitalocean|droplet|doppler|opentofu|smtb|flydev|showmethebots)\b' \
     skills/ --include=SKILL.md --exclude-dir=skills-adopt
   ```
 
@@ -130,11 +133,28 @@ none
 
 ## Ship
 
-Branches are `claude/<topic>`. Push, open a PR against `main`, call
-`subscribe_pr_activity`, and end the turn. Per AGENTS.md → "Session behavior":
+Branches are `claude/<issue>-<feat-or-fix>-<short-description>`, and PR titles
+end with the issue as `(#N)`. Push and open the PR as the bot (`## Bot
+identity`) against `main`, call `subscribe_pr_activity`, and end the turn. Per AGENTS.md → "Session behavior":
 never schedule a wake-up, self check-in or recurring poll; ask first if one is
 genuinely needed. Commit messages say when a change requires consumers to update
 their profile.
+
+## Bot identity
+
+Prefix: `as-claude cwinters8/agent-skills`
+Login: `smtb-claude[bot]`
+Runs on: the maintainer's dev box (`flydev`), where the App's key lives. A cloud
+  session pushes its commits to its own scratch branch, then fetches them on
+  `flydev` and pushes them on as the bot; PRs, issues and comments are made there
+  with `as-claude cwinters8/agent-skills gh api ...`. Review reports are plain
+  conversation comments posted the same way. No session submits a review or
+  merges here, from any identity.
+
+The App is installed on this repo because `main` requires a PR with the code
+owner's review, stale-approval dismissal and approval of the most recent push,
+and `.github/CODEOWNERS` names the maintainer. There is no tag ruleset and no
+branch lane for the bot here, so it can write any branch but `main`.
 
 ## Code owners
 
@@ -175,6 +195,13 @@ on that machine follows the clone's working tree, with no `sync` diff in
 between, so checking out an unreviewed branch (a contributor's PR, say) makes its
 skills live everywhere at once. A change that lets `link` run from a non-checkout,
 write anything but those links, or delete anything else widens the first half.
+
+A third: `skills/bot-identity/as-claude` handles a GitHub App's private key on
+whichever machine installs it. It is copied into `~/.local/bin` by hand, not run
+by `sync`, but a change that makes it print, copy or send the key or the token
+anywhere but GitHub's token endpoints, widens the token past one repository,
+or drops the owners allowlist turns every installed copy into a leak at its
+next update. Review it as secrets-handling code.
 
 ## Trust boundary
 

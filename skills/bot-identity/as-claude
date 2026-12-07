@@ -1,0 +1,303 @@
+#!/usr/bin/env bash
+# as-claude: run one command as a GitHub App's bot account instead of as the
+# person whose login this machine holds.
+#
+#   as-claude <owner>/<repo>                  # mint and revoke a token: exits 0 if the App can act there
+#   as-claude <owner>/<repo> <command...>     # run <command> as the bot
+#
+#   as-claude acme/widgets git push -u origin claude/12-feat-x
+#   as-claude acme/widgets gh api repos/acme/widgets/pulls --input - < pr.json
+#
+# What it does, in order:
+#   1. Refuses any owner not listed in $AS_CLAUDE_DIR/owners. A public App can be
+#      installed by any account, so an installation existing is not evidence
+#      that the maintainer meant this machine to act there.
+#   2. Signs a five-minute JWT with the App's key and mints an installation
+#      token limited to that one repository. The token can do what the App's
+#      installation permissions allow, on that repository and nothing else.
+#   3. Runs <command> with the token as GH_TOKEN and with the bot as git author
+#      and committer. For git, it also adds command-scoped config (GIT_CONFIG_*)
+#      that refuses the ssh and ext transports outright, rewrites GitHub SSH
+#      remotes to https, clears configured Authorization headers, and makes
+#      `gh auth git-credential` the only credential helper, with no askpass or
+#      terminal prompt behind it. It refuses to run when any URL git would use
+#      from the repository it runs in (after every insteadOf, on any host)
+#      carries credentials, or an Authorization header still matches one. So a push from
+#      that repository cannot go out over SSH (a pushInsteadOf, a host alias,
+#      ssh.github.com:443), through a stored credential, or through a token in
+#      a URL or header, as the person whose keys and logins this machine holds.
+#   4. Revokes the token when <command> exits, so it lives as long as the
+#      command, not the hour GitHub would otherwise give it.
+#
+# Configuration, in $AS_CLAUDE_DIR (default ${XDG_CONFIG_HOME:-~/.config}/as-claude):
+#   key.pem    the App's private key. Must be readable by its owner only (0600 or
+#              0400); the helper refuses a key anyone else can read. It is never
+#              printed, copied or passed on a command line.
+#   app_id     the App's numeric id.
+#   owners     the accounts this machine may act for, one per line; blank lines
+#              and lines starting with # are ignored. Missing or empty refuses
+#              everything: there is no default owner.
+#   bot_ident  optional: line 1 the commit name, line 2 the commit email. Without
+#              it the identity is derived from the App (<slug>[bot] and its
+#              users.noreply address), which costs two extra API calls a run.
+#
+# Never commit any of these files. Only this script is versioned.
+set -euo pipefail
+
+usage() { echo "usage: as-claude <owner>/<repo> [command...]" >&2; exit 2; }
+die() { echo "as-claude: $*" >&2; exit "${code:-1}"; }
+
+case "${1:-}" in
+  ''|-h|--help) usage ;;
+esac
+
+dir=${AS_CLAUDE_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/as-claude}
+api=https://api.github.com
+
+slug=$1; shift
+# owner/repo, exactly one slash, GitHub's own name characters, and neither half
+# a dot path. The slug is interpolated into API paths below, so anything else
+# could address a different endpoint than the one it names.
+case "$slug" in
+  */*/*|/*|*/|*[!A-Za-z0-9._/-]*|./*|../*|*/.|*/..) code=2 die "bad repository '$slug'" ;;
+  */*) ;;
+  *) code=2 die "bad repository '$slug'" ;;
+esac
+owner=${slug%%/*}
+repo=${slug#*/}
+
+[ -r "$dir/owners" ] || die "missing $dir/owners: list the accounts this machine may act for"
+allowed=no
+while IFS= read -r line || [ -n "$line" ]; do
+  line=${line%%#*}
+  line=$(printf '%s' "$line" | tr -d '[:space:]')
+  [ -n "$line" ] || continue
+  # GitHub logins are case-insensitive, so compare them that way.
+  if [ "$(printf '%s' "$line" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "$owner" | tr '[:upper:]' '[:lower:]')" ]; then
+    allowed=yes
+  fi
+done < "$dir/owners"
+[ "$allowed" = yes ] || code=2 die "owner '$owner' is not in $dir/owners"
+
+key=$dir/key.pem
+[ -f "$key" ] && [ -r "$key" ] || die "missing $key"
+[ -r "$dir/app_id" ] || die "missing $dir/app_id"
+# ls -l rather than stat, whose flags differ between GNU and BSD. The mode
+# string's group and other fields must be empty.
+case "$(ls -lL "$key")" in
+  # A trailing + marks an ACL, which can grant read to others the mode hides.
+  -???------[!+]*) ;;
+  *) die "$key is readable by others than its owner: chmod 600 it" ;;
+esac
+app_id=$(tr -d '[:space:]' < "$dir/app_id")
+case "$app_id" in
+  ''|*[!0-9]*) die "$dir/app_id is not a number" ;;
+esac
+
+# git and gh too: without gh the credential helper below is missing, and git
+# would fall back to whatever else answers for a password.
+for tool in curl jq openssl git gh; do
+  command -v "$tool" >/dev/null || die "needs $tool"
+done
+
+b64() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+now=$(date +%s)
+jwt_head=$(printf '{"alg":"RS256","typ":"JWT"}' | b64)
+jwt_body=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' $((now - 60)) $((now + 300)) "$app_id" | b64)
+jwt_sig=$(printf '%s.%s' "$jwt_head" "$jwt_body" | openssl dgst -sha256 -sign "$key" -binary | b64)
+jwt="$jwt_head.$jwt_body.$jwt_sig"
+
+# call <bearer> <method> <path> [json]
+# The bearer goes to curl on stdin as a config line, never on its command line,
+# where any process on the machine could read it from the process table. -q,
+# which must come first, skips ~/.curlrc: a verbose or trace line there would
+# print the bearer.
+call() {
+  printf 'header = "Authorization: Bearer %s"\n' "$1" |
+    curl -q -fsS -K - -X "$2" "$api$3" \
+      -H "Accept: application/vnd.github+json" \
+      -H "X-GitHub-Api-Version: 2022-11-28" \
+      ${4:+-H "Content-Type: application/json" -d "$4"}
+}
+
+inst=$(call "$jwt" GET "/repos/$owner/$repo/installation" | jq -er .id) ||
+  die "the App is not installed on $slug, or the key or app_id is wrong"
+token=$(call "$jwt" POST "/app/installations/$inst/access_tokens" \
+  "$(jq -cn --arg r "$repo" '{repositories: [$r]}')" | jq -er .token) ||
+  die "could not mint a token for $slug"
+
+revoke() { call "$token" DELETE /installation/token >/dev/null 2>&1 || true; }
+trap revoke EXIT
+
+[ $# -gt 0 ] || exit 0
+
+if [ -r "$dir/bot_ident" ]; then
+  # `|| true`: a last line without a newline still fills the variable, but read
+  # returns non-zero and set -e would end the run with no message.
+  { IFS= read -r name || true; IFS= read -r email || true; } < "$dir/bot_ident"
+else
+  app_slug=$(call "$jwt" GET /app | jq -er .slug) || die "could not read the App"
+  bot_id=$(call "$token" GET "/users/$app_slug%5Bbot%5D" | jq -er .id) || die "could not read the bot user"
+  name="$app_slug[bot]"
+  email="$bot_id+$app_slug[bot]@users.noreply.github.com"
+fi
+[ -n "${name:-}" ] && [ -n "${email:-}" ] || die "$dir/bot_ident needs a name line and an email line"
+
+# Command-scoped git config, appended after any the caller already set. It
+# outranks every config file (only GIT_CONFIG_PARAMETERS ranks higher, and it is
+# unset below), so neither a remote's SSH URL nor a credential helper the user
+# configured can carry a push past the bot's token.
+n=${GIT_CONFIG_COUNT:-0}
+case "$n" in ''|*[!0-9]*) die "GIT_CONFIG_COUNT is not a number" ;; esac
+gitcfg=()
+add_cfg() { gitcfg+=("GIT_CONFIG_KEY_$n=$1" "GIT_CONFIG_VALUE_$n=$2"); n=$((n + 1)); }
+add_cfg url.https://github.com/.insteadOf git@github.com:
+add_cfg url.https://github.com/.insteadOf ssh://git@github.com/
+add_cfg url.https://github.com/.insteadOf git://github.com/
+# Refusing ssh is what actually closes it: git applies a user's pushInsteadOf
+# to the original URL before any insteadOf here, and an SSH host alias or
+# ssh.github.com never matches a rewrite. A rewrite alone leaves those open.
+add_cfg protocol.ssh.allow never
+add_cfg protocol.ext.allow never
+# An Authorization header from config (what CI checkouts write) would be sent
+# instead of asking any credential helper. These clear the unscoped and the
+# github.com-scoped ones; a path-scoped one survives, which the check below
+# refuses.
+add_cfg http.extraheader ''
+add_cfg http.https://github.com/.extraheader ''
+add_cfg core.askPass ''
+add_cfg credential.helper ''
+add_cfg credential.https://github.com.helper '!gh auth git-credential'
+
+# Exported here rather than passed to env(1): an env argument is readable in
+# /proc/<pid>/cmdline until env execs, and the token must never be on a command
+# line. GIT_ALLOW_PROTOCOL would override protocol.*.allow, so it goes too.
+# The askpass programs and the terminal prompt are the last places git asks
+# for a password once every helper has failed; none of them may answer.
+unset GITHUB_TOKEN GIT_ALLOW_PROTOCOL GIT_ASKPASS SSH_ASKPASS
+# git reads GIT_CONFIG_PARAMETERS (what `git -c` passes to its children) after
+# GIT_CONFIG_*, so a caller's copy would outrank every setting above. A
+# command's own `git -c` flags are on its argv and still apply.
+unset GIT_CONFIG_PARAMETERS
+export GIT_TERMINAL_PROMPT=0
+export GH_TOKEN="$token" \
+  GIT_AUTHOR_NAME="$name" GIT_AUTHOR_EMAIL="$email" \
+  GIT_COMMITTER_NAME="$name" GIT_COMMITTER_EMAIL="$email"
+for kv in "${gitcfg[@]}"; do export "${kv?}"; done
+export GIT_CONFIG_COUNT="$n"
+
+# Two https routes reach GitHub without asking any credential helper, and so
+# would push as someone else: a URL carrying userinfo (https://user:token@...),
+# whether in the remote itself or produced by a user's insteadOf or
+# pushInsteadOf, and an Authorization header (http.<url>.extraHeader) scoped
+# more narrowly than the resets above reach. Refuse both for the repository the
+# command runs in: the current directory, or the directory of a leading
+# `git -C <dir>`. The URLs checked are the ones git will actually use
+# (`remote get-url --all` and `--push --all` apply every rewrite, ours
+# included), and the header is looked up for each of them. The same goes for
+# each initialized submodule, which a push can recurse into. Any other way of
+# pointing at another checkout is not checked.
+#
+# Both are refused whatever host the URL names. curl reads a host in more
+# spellings than a string test can follow (percent-encoded, a trailing dot, an
+# address), so deciding which URLs reach GitHub is a check that can be fooled,
+# and a command run as the bot has no business sending anyone's credentials to
+# any host.
+where=.
+if [ "${1:-}" = git ] && [ "${2:-}" = -C ] && [ -n "${3:-}" ]; then where=$3; fi
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+check_url() {
+  local url=$1 rest authority
+  # A transport-helper URL (https::https://...) hands the URL after :: to
+  # git-remote-https, credentials and all, so check that URL. git reads it as
+  # one only when everything before the first :: is scheme characters, so
+  # strip only then: https://tok@host/a/::/../r is a plain https URL.
+  case "$url" in
+    *::*) case "${url%%::*}" in ''|*[!A-Za-z0-9+.-]*) ;; *) url=${url#*::} ;; esac ;;
+  esac
+  case "$(lower "$url")" in http:*|https:*) ;; *) return 0 ;; esac
+  # curl takes one to three slashes after the scheme, and git passes
+  # https:///tok@host/... through to it, so drop them all before the authority.
+  rest=${url#*:}
+  while [ "${rest#/}" != "$rest" ]; do rest=${rest#/}; done
+  # curl ends the authority at the first /, ? or #, so this must too, or a
+  # URL like https://tok@github.com#@x/ would hide its credentials.
+  authority=${rest%%[/?#]*}
+  case "$authority" in
+    *@*) die "a remote URL git would use carries credentials (from the remote or an insteadOf), which would push as whoever they name: remove them" ;;
+  esac
+  if [ -n "$(git -C "$where" config --get-urlmatch http.extraheader "$url" 2>/dev/null)" ]; then
+    die "git config sets an http.extraheader for a remote URL git would use, which would push as whoever it names: remove it"
+  fi
+}
+# Checks one repository: every URL its remotes resolve to, and every rewrite
+# base its config holds. check_url reads $where for the header lookup.
+check_repo() {
+  where=$1
+  local remote url key base dir
+  if git -C "$where" rev-parse --git-dir >/dev/null 2>&1; then
+    # Remotes in config, plus legacy ones defined by a file in
+    # $GIT_DIR/remotes or $GIT_DIR/branches, which `git remote` does not list
+    # but push and fetch still use (and get-url still resolves).
+    while IFS= read -r remote; do
+      [ -n "$remote" ] || continue
+      while IFS= read -r url; do
+        check_url "$url"
+      done < <(git -C "$where" remote get-url --all "$remote" 2>/dev/null
+               git -C "$where" remote get-url --push --all "$remote" 2>/dev/null)
+    done < <(git -C "$where" remote 2>/dev/null
+             for dir in remotes branches; do
+               dir=$(git -C "$where" rev-parse --path-format=absolute --git-path "$dir" 2>/dev/null) || continue
+               [ -d "$dir" ] && ls -A "$dir"
+             done)
+    # branch.<b>.remote, branch.<b>.pushRemote and remote.pushDefault may hold
+    # a URL instead of a remote name (`git push -u <url> <branch>` writes one),
+    # and a plain push or fetch then uses it. Check each value as written and
+    # as insteadOf rewrites it; a remote name is not a URL and passes.
+    while IFS= read -r url; do
+      [ -n "$url" ] || continue
+      check_url "$url"
+      check_url "$(git -C "$where" ls-remote --get-url "$url" 2>/dev/null)"
+    done < <(git -C "$where" config --get-regexp '^(branch\..*\.(remote|pushremote)|remote\.pushdefault)$' 2>/dev/null | cut -d' ' -f2-)
+  fi
+  # Every rewrite base in the config git will read, since a push by URL
+  # applies pushInsteadOf without any remote to expand it through: a base that
+  # carries credentials is refused wherever it would apply.
+  while IFS= read -r key; do
+    base=${key#url.}
+    base=${base%.*}
+    check_url "$base"
+  done < <(git -C "$where" config --name-only --get-regexp '^url\..*\.(push)?insteadof$' 2>/dev/null)
+}
+top=$where
+check_repo "$top"
+# The repository the command names is checked too, for a command that reaches
+# it by URL rather than through a remote.
+check_url "https://github.com/$owner/$repo"
+check_url "https://github.com/$owner/$repo.git"
+# A push can recurse into submodules (--recurse-submodules=on-demand, or
+# push.recurseSubmodules), and each is then pushed through its own remotes, so
+# every initialized submodule is checked the same way.
+if git -C "$top" rev-parse --git-dir >/dev/null 2>&1; then
+  while IFS= read -r sub; do
+    [ -n "$sub" ] && check_repo "$sub"
+  done < <(git -C "$top" submodule foreach --quiet --recursive pwd 2>/dev/null)
+fi
+where=$top
+
+# git lets curl read a netrc file, and curl sends a matching entry on the
+# first 401, before any credential helper is asked. An entry for github.com,
+# or a default entry, would push as whoever it names.
+for netrc in ${NETRC:+"$NETRC"} "$HOME/.netrc" "$HOME/_netrc"; do
+  [ -r "$netrc" ] || continue
+  # curl accepts quoted tokens (machine "github.com"), so drop the quotes.
+  if tr -s '[:space:]' '\n' < "$netrc" | tr -d '"\\' | tr '[:upper:]' '[:lower:]' |
+    awk 'prev == "machine" && $0 ~ /(^|\.)github\.com\.?$/ { hit = 1 } $0 == "default" { hit = 1 } { prev = $0 } END { exit !hit }'; then
+    die "$netrc has an entry for github.com (or a default one), which git would send instead of the bot's token: remove it"
+  fi
+done
+
+# Not exec: the trap above has to run after the command to revoke the token.
+status=0
+"$@" || status=$?
+exit "$status"

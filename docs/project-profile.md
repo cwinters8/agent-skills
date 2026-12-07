@@ -68,7 +68,7 @@ in their report that they guessed.
 
 ### `## Repo` — required
 
-Read by `code-review`, `review-sweep`, `pr-review`, `codeowners`.
+Read by `code-review`, `review-sweep`, `pr-review`, `codeowners`, `bot-identity`.
 
 `owner/repo`, visibility, the collaborator model, and the review bot if one is
 installed. `code-review` builds permalinks from `owner/repo`. The collaborator
@@ -79,8 +79,8 @@ a bare 👎 closing a comment as declined. Stating that the shortcut is permitte
 permits both; leaving it out turns both off.
 
 Everything else `review-sweep` acts on, it takes only from a trusted author: the
-identity the session posts as, or a collaborator with write, maintain or admin
-access. That covers an `APPROVED` review, a `code-review` or `pr-review`
+identity the session posts as (the login under `## Bot identity` too, when that
+section is set), or a collaborator with write, maintain or admin access. That covers an `APPROVED` review, a `code-review` or `pr-review`
 report, the PR description's trust assumptions, replies and `Re:` comments that
 close feedback, and answers to its blocker questions; its **Trusted authors** section
 lists every signal. Nothing here configures that, and on a public repo it is
@@ -102,8 +102,8 @@ shortcut above.
 a decline. With no review bot named, or one named without a request form,
 `review-sweep` posts no review requests and reads readiness from an `APPROVED`
 review or a `code-review` or `pr-review` clean report for the current head,
-counting either only from a trusted author (the session's own identity or a
-write collaborator).
+counting either only from a trusted author (the session's own identity, the
+bot login in `## Bot identity`, or a write collaborator).
 
 ### `## Mechanical checks` — required
 
@@ -219,7 +219,7 @@ diverges from the generic rule.
 
 ### `## Ship` — optional
 
-Read by `pr-preflight`, `codeowners`.
+Read by `pr-preflight`, `codeowners`, `bot-identity`.
 
 How this project pushes and opens PRs: branch naming, draft or not, which tooling
 to use (some environments have no `gh` CLI), and what to do after opening.
@@ -227,9 +227,46 @@ to use (some environments have no `gh` CLI), and what to do after opening.
 *Missing:* push the branch and open a PR ready for review with whatever GitHub
 tooling the session has.
 
+### `## Bot identity` — optional
+
+Read by `bot-identity`, `pr-preflight`, `code-review`, `pr-review`,
+`review-sweep`, `pr-review-cycle`, `codeowners`, `pr-handoff`.
+
+How this project's agents write to GitHub as a bot (a GitHub App) instead of as
+the person whose login the session holds. Three things, as labeled lines:
+
+```
+Prefix: `as-claude <owner>/<repo>`
+Login: `example-bot[bot]`
+Runs on: the maintainer's dev box; cloud sessions push a scratch branch and
+  push it on as the bot from there
+```
+
+- **Prefix**: put it before one command and that command runs as the bot, with
+  a token for that one repository. `<owner>/<repo>` is filled in per call.
+  `bot-identity` ships `as-claude` for this, but any helper that does the same
+  works.
+- **Login**: the bot's GitHub login, ending in `[bot]`. `review-sweep` treats it
+  as this session's own identity, so its bookkeeping comments are recognized.
+- **Runs on**: where the App's key lives and how a session that runs somewhere
+  else gets a write made there. Without it, a session that cannot run the prefix
+  stops and reports instead of writing as itself.
+
+Write `none` if the project deliberately writes as the session's own identity.
+Either way, no session approves, requests changes, dismisses a review or
+merges; `bot-identity` §2 says why that does not depend on the bot.
+
+Before installing the App on a repository, run `bot-identity` §3 against it:
+without a CODEOWNERS file GitHub can use, a code owner rule passes every PR and
+the bot's own approval can be enough to merge.
+
+*Missing:* writes go out as the session's own identity, as they would without
+any of this. A session that sees its own login is the repository's only code
+owner says the maintainer will need a bypass to approve its PR.
+
 ### `## Code owners` — optional
 
-Read by `codeowners`.
+Read by `codeowners`, `bot-identity`.
 
 The CODEOWNERS rules this repo should have when it has none, in a fenced code
 block, written exactly as they should appear in the file: usually one catch-all

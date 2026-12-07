@@ -113,6 +113,19 @@ TODO
 
 TODO
 
+## Bot identity
+
+<!-- How agents write to GitHub as the project's bot (a GitHub App) instead of
+     as the person whose login the session holds:
+       Prefix: `as-claude <owner>/<repo>`
+       Login: `example-bot[bot]`
+       Runs on: where the App's key lives, and how a session elsewhere gets a
+         write made there.
+     "none" if agents deliberately write as the session's own identity. Run
+     the bot-identity skill's section 3 before installing the App on a repo. -->
+
+TODO
+
 ## Code owners
 
 <!-- The CODEOWNERS rules this repo should have when it has none, in a fenced
