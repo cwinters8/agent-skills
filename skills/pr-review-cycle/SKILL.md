@@ -45,8 +45,8 @@ writes (the title fix in §1, the fixes it pushes in §4), which go through that
 section's prefix when it is set, as `bot-identity` §1 describes. Without it they
 go out as the session's own identity. Otherwise it sequences other skills, and
 each of them reads the profile it needs: `pr-review` for what to review,
-`review-sweep` for how to triage and when to stop, `pr-handoff` for nothing at
-all. Without a profile, those skills say in their own output what they skipped,
+`review-sweep` for how to triage and when to stop, `pr-handoff` for
+`## Bot identity` when it edits the PR description. Without a profile, those skills say in their own output what they skipped,
 and this skill passes that on in the hand-off rather than hiding it.
 
 Each skill named below may be absent from a consumer that vendored only some of

@@ -365,7 +365,7 @@ test('leaves git no askpass or terminal prompt to fall back on', { skip: !tools 
 test('refuses a netrc entry git would send for github.com', { skip: !tools }, () => {
   configure();
   stubCurl();
-  for (const entry of ['machine github.com login u password SECRET', 'machine API.GitHub.com login u password SECRET', 'default login u password SECRET']) {
+  for (const entry of ['machine github.com login u password SECRET', 'machine API.GitHub.com login u password SECRET', 'default login u password SECRET', 'machine "github.com" login u password SECRET']) {
     writeFileSync(join(scratch, '.netrc'), `${entry}\n`);
     const r = run(['acme/widgets', 'true']);
     assert.equal(r.status, 1, entry);
@@ -384,6 +384,16 @@ test('ends a URL authority at ? and # as curl does', { skip: !tools || !has('git
   const r = runIn(work, ['true']);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /carries credentials/);
+});
+
+test('checks the URL inside a transport-helper remote', { skip: !tools || !has('git') }, () => {
+  configure();
+  stubCurl();
+  const work = gitRepo('https::https://x-access-token:ghp_stub@github.com/acme/widgets.git');
+  const r = runIn(work, ['true']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /carries credentials/);
+  assert.doesNotMatch(r.stderr, /ghp_stub/);
 });
 
 test('reads a bot_ident whose last line has no newline', { skip: !tools }, () => {

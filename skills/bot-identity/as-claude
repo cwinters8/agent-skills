@@ -201,6 +201,9 @@ if [ "${1:-}" = git ] && [ "${2:-}" = -C ] && [ -n "${3:-}" ]; then where=$3; fi
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 check_url() {
   local url=$1 rest authority host
+  # A transport-helper URL (https::https://...) hands the URL after :: to
+  # git-remote-https, credentials and all, so check that URL.
+  case "$url" in [A-Za-z]*::*) url=${url#*::} ;; esac
   case "$(lower "$url")" in http://*|https://*) ;; *) return 0 ;; esac
   rest=${url#*://}
   # curl ends the authority at the first /, ? or #, so this must too, or a
@@ -243,7 +246,8 @@ done < <(git -C "$where" config --name-only --get-regexp '^url\..*\.(push)?inste
 # or a default entry, would push as whoever it names.
 for netrc in ${NETRC:+"$NETRC"} "$HOME/.netrc" "$HOME/_netrc"; do
   [ -r "$netrc" ] || continue
-  if tr -s '[:space:]' '\n' < "$netrc" | tr '[:upper:]' '[:lower:]' |
+  # curl accepts quoted tokens (machine "github.com"), so drop the quotes.
+  if tr -s '[:space:]' '\n' < "$netrc" | tr -d '"\\' | tr '[:upper:]' '[:lower:]' |
     awk 'prev == "machine" && ($0 == "github.com" || $0 ~ /\.github\.com$/) { hit = 1 } $0 == "default" { hit = 1 } { prev = $0 } END { exit !hit }'; then
     die "$netrc has an entry for github.com (or a default one), which git would send instead of the bot's token: remove it"
   fi

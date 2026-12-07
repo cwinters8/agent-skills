@@ -79,8 +79,8 @@ a bare 👎 closing a comment as declined. Stating that the shortcut is permitte
 permits both; leaving it out turns both off.
 
 Everything else `review-sweep` acts on, it takes only from a trusted author: the
-identity the session posts as, or a collaborator with write, maintain or admin
-access. That covers an `APPROVED` review, a `code-review` or `pr-review`
+identity the session posts as (the login under `## Bot identity` too, when that
+section is set), or a collaborator with write, maintain or admin access. That covers an `APPROVED` review, a `code-review` or `pr-review`
 report, the PR description's trust assumptions, replies and `Re:` comments that
 close feedback, and answers to its blocker questions; its **Trusted authors** section
 lists every signal. Nothing here configures that, and on a public repo it is

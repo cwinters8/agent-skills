@@ -202,8 +202,8 @@ rulesets.
 6. **CI cannot be turned against the default branch.** Branches the bot pushes
    still run the repository's CI. A workflow triggered by a branch push or a PR
    from it must not get a write-scoped token, `id-token`, or secrets outside an
-   environment limited to the default branch. Where `security-review` is
-   vendored, run it over `.github/workflows/` for this; otherwise list the
+   environment limited to the default branch. Where it is vendored, run
+   `security-review` over `.github/workflows/` for this; otherwise list the
    triggers and permissions you found and say the check was by hand.
 
 Report each item as pass, fail or unknown, with the evidence. A single fail in
