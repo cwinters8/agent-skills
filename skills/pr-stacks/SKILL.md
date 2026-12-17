@@ -29,7 +29,9 @@ shows only its own layer's diff, gets its own review and checks, and the
 maintainer merges the whole stack by merging the top PR, every layer below it
 coming with it, bottom up. The trunk's rules (required reviews, required
 checks, code owners) apply to every PR in the stack, not just the bottom one.
-Stacks need no setup: they are on for every repository on github.com.
+GitHub's docs say stacks need no setup on github.com, but GitHub's own `gh stack`
+tooling still treats a 404 from the stacks endpoints as stacks not being
+available on that repository, so check before building on one (§3 step 4).
 
 This skill decides when to stack, builds the stack, keeps it mergeable, and
 hands it over. It never merges it.
@@ -127,17 +129,23 @@ whole stack.
    ```
 
    A 422 means the PRs cannot form a stack: usually a base that is not the
-   head branch of the PR below it, or a PR in another repository. Read the
-   chain back before reporting it built:
+   head branch of the PR below it, or a PR in another repository. A 404 means
+   stacks are not available on this repository, or the token cannot see it:
+   report the stack as blocked, with the PRs left open as they are, rather
+   than retrying or working around it with merge commits between the PRs.
+   Read the chain back before reporting it built:
 
    ```sh
    gh api "repos/<owner>/<repo>/stacks?pull_request=<top>" \
      --jq '.[] | {number, open, base: .base.ref, prs: [.pull_requests[].number]}'
    ```
 
-   Add a PR to the top of an existing stack with
-   `POST repos/<owner>/<repo>/stacks/<n>/add` and the same body; remove every
-   unmerged PR from it with `POST repos/<owner>/<repo>/stacks/<n>/unstack`.
+   Add PRs to the top of an existing stack with
+   `POST repos/<owner>/<repo>/stacks/<n>/add` and a body listing **only the
+   new PRs**, lowest first (`{"pull_requests": [<new>]}`): the first one's
+   base must be the current top PR's head branch, so repeating the whole
+   stack fails with a 422. Remove every unmerged PR from a stack with
+   `POST repos/<owner>/<repo>/stacks/<n>/unstack`.
 
 **Stacking PRs that are already open.** Do it before anyone approves them.
 Change each upper PR's base to the branch of the PR below, then bring each
@@ -145,14 +153,24 @@ upper branch on top of the one below it by **merging** the lower branch into
 it, bottom to top, and pushing (a fast-forward of the upper branch). Then
 create the stack as above.
 
-**Merge up rather than rebase.** GitHub requires a stack's history to be linear in one
-sense: every branch must contain the branch below it. Merging the lower branch
-into the upper one gives exactly that with a fast-forward push. Rebasing gives
-it too, but every rebased branch must then be force-pushed, and force pushes
-are what a repository's rules block first, and what a bot identity is least
-likely to be allowed. A stack whose upper branches carry these merge commits
-merges with the merge-commit method; where the repository allows only squash
-or rebase merges, check that one stack merges before relying on it.
+**Merge up rather than rebase.** GitHub's docs ask for "a fully linear
+history between every branch in the stack" before it merges, and describe
+reaching it by rebasing. Every rebased branch must then be force-pushed, and
+force pushes are what a repository's rules block first, and what a bot
+identity is least likely to be allowed. Merging the lower branch into the
+upper one instead makes every branch contain the branch below it with a
+fast-forward push, and that has been observed to satisfy the merge box: a
+stack whose upper branches carried merge-up commits was accepted at creation
+and merged from the top with the merge-commit method. That is observed
+behavior, not a documented rule, so:
+
+- where the repository allows only squash or rebase merges, check that one
+  stack merges before relying on it;
+- if the merge box still calls the stack non-linear, leave it to the
+  maintainer's **Rebase stack** (§4) rather than rebasing yourself;
+- once a stack carries merge-up commits, keep using plain `git` for it: the
+  `gh stack` extension refuses to restructure a stack whose history has merge
+  commits, so do not switch tools mid-stack.
 
 **GitHub's `gh stack` extension and the web UI** build the same chain. The
 extension (`gh extension install github/gh-stack`) is quicker for new work, but
