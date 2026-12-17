@@ -68,7 +68,8 @@ in their report that they guessed.
 
 ### `## Repo` — required
 
-Read by `code-review`, `review-sweep`, `pr-review`, `codeowners`, `bot-identity`.
+Read by `code-review`, `review-sweep`, `pr-review`, `codeowners`, `bot-identity`,
+`pr-stacks`.
 
 `owner/repo`, visibility, the collaborator model, and the review bot if one is
 installed. `code-review` builds permalinks from `owner/repo`. The collaborator
@@ -219,7 +220,7 @@ diverges from the generic rule.
 
 ### `## Ship` — optional
 
-Read by `pr-preflight`, `codeowners`, `bot-identity`.
+Read by `pr-preflight`, `codeowners`, `bot-identity`, `pr-stacks`.
 
 How this project pushes and opens PRs: branch naming, draft or not, which tooling
 to use (some environments have no `gh` CLI), and what to do after opening.
@@ -230,7 +231,7 @@ tooling the session has.
 ### `## Bot identity` — optional
 
 Read by `bot-identity`, `pr-preflight`, `code-review`, `pr-review`,
-`review-sweep`, `pr-review-cycle`, `codeowners`, `pr-handoff`.
+`review-sweep`, `pr-review-cycle`, `codeowners`, `pr-handoff`, `pr-stacks`.
 
 How this project's agents write to GitHub as a bot (a GitHub App) instead of as
 the person whose login the session holds. Three things, as labeled lines:

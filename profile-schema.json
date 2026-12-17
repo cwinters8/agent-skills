@@ -27,7 +27,8 @@
         "review-sweep",
         "pr-review",
         "codeowners",
-        "bot-identity"
+        "bot-identity",
+        "pr-stacks"
       ],
       "supplies": "owner/repo, visibility, the collaborator model (single maintainer or a team), and the review bot if one is installed: its GitHub login, how to request a review round, and how it signals a clean one.",
       "fallback": "owner/repo is derived from the git remote. Without a stated collaborator model, review-sweep requires an APPROVED review, will not use the reaction-count shortcut, and does not read a bare thumbs-down reaction as a decline. Without a named review bot and request form, review-sweep posts no review requests and reads readiness from an APPROVED review or a code-review or pr-review clean report for the head, either one only from a trusted author (the session's identity, the `## Bot identity` login, or a write collaborator). A bot's comment or review signal counts only when posted by the login named here."
@@ -112,7 +113,8 @@
       "readBy": [
         "pr-preflight",
         "codeowners",
-        "bot-identity"
+        "bot-identity",
+        "pr-stacks"
       ],
       "supplies": "How this project pushes and opens PRs: branch naming, draft or not, which tooling to use, what to do after opening.",
       "fallback": "Push the branch and open a PR ready for review with whatever GitHub tooling the session has."
@@ -128,7 +130,8 @@
         "review-sweep",
         "pr-review-cycle",
         "codeowners",
-        "pr-handoff"
+        "pr-handoff",
+        "pr-stacks"
       ],
       "supplies": "The command prefix that runs one command as the project's bot (a GitHub App) with a token for one repository, the bot's login, and where the prefix can run, or 'none' if the project deliberately writes as the session's own identity.",
       "fallback": "Writes go out as the session's own identity. No session approves, requests changes, dismisses a review or merges either way."
