@@ -15,6 +15,7 @@ Shipping a change:
 | `review-sweep` | Triages every review comment on open PRs to a terminal state, and knows when to stop |
 | `pr-review-cycle` | Drives a PR from opened to ready: a fresh-session `pr-review` with security review on every new head, fixes, and repeats until clean with CI green |
 | `pr-handoff` | Presents a ready PR to the maintainer: what changed in their mental model first, then one map per PR with manual steps and a quiz on the why |
+| `pr-stacks` | Ships related work as a GitHub native stack of PRs, each reviewed as its own layer and merged together from the top, kept mergeable by merging up instead of force-pushing |
 | `security-review` | Security gate driven by the project's stated trust boundary, with per-stack reference modules |
 | `docs-currency` | Finds every doc a change invalidated, including the copies that only hold the wording the diff deleted |
 | `codeowners` | Checks that the CODEOWNERS file GitHub actually uses exists and parses, and adds a missing one through a PR with the owners the profile states |
