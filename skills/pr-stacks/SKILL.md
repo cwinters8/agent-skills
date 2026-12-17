@@ -82,8 +82,9 @@ comes from the bot.
 - **A fix to an open PR.** Commit it on that PR's branch.
 - **A tree.** A stack is one line. When C and D both build on B but not on each
   other, either order them (B, C, D) and accept that D waits for C, or stack
-  B and C and open D on B's branch after B merges. GitHub does not support
-  branching stacks.
+  B and C now and, once B merges, open D against the trunk (which then
+  contains B), as a plain PR or the bottom of a new stack. GitHub does not
+  support branching stacks.
 - **Across repositories or forks.** Every branch in a stack must be in the
   same repository.
 - **Someone else's PR**, without asking its author. Stacking retargets a PR's
@@ -180,6 +181,16 @@ allowed and no PR in the stack has an approval to keep. Otherwise use plain
 `git merge` and `git push` as above, and the REST endpoints to create the stack.
 
 ## 4. Keep it mergeable
+
+**Start from GitHub's copies of the branches.** Before any fix or merge-up,
+fetch every branch from the layer being fixed to the top and work from those.
+GitHub rewrites stacked branches server-side: **Rebase stack** force-pushes
+each rebased branch, and merging a lower PR on its own rebases every branch
+above it. A fix made on a local branch from before that rewrite is refused as
+a non-fast-forward push. If a push is still refused that way, reset that local
+branch to GitHub's and redo the change on it. Never merge the stale copy in:
+that puts the pre-rebase commits back beside their rebased copies, so the
+stack is non-linear again and every push costs another approval.
 
 **Fix a layer on its own branch, then merge it up.** Commit the fix to the
 layer it belongs to, push it, then merge that branch into the one above,
