@@ -40,9 +40,10 @@ maintainer's decision, and the hand-off exists so that it stays theirs.
 
 ## Project profile
 
-This skill reads one profile section itself: `## Bot identity`, for its own
+This skill reads two profile sections itself: `## Review loop`, for §4's round
+count when `review-sweep` is not vendored, and `## Bot identity`, for its own
 writes (the title fix in §1, the fixes it pushes in §4), which go through that
-section's prefix when it is set, as `bot-identity` §1 describes. Without it they
+section's prefix when it is set, as `bot-identity` §1 describes. Without `## Bot identity` they
 go out as the session's own identity. Otherwise it sequences other skills, and
 each of them reads the profile it needs: `pr-review` for what to review,
 `review-sweep` for how to triage and when to stop, `pr-handoff` for
@@ -170,13 +171,18 @@ should be fixed, declines what should not with a reason on the PR, and runs the
 project's mechanical checks before it pushes. Its §7 stop conditions bound this
 loop, and they count every review-driven fix commit on the PR, including the
 ones made in this session. That count is what keeps a thorough reviewer and a
-compliant author from trading smaller and smaller rounds forever.
+compliant author from trading smaller and smaller rounds forever. Where the
+profile's `## Review loop` splits that cap, this cycle's rounds are `pr-review`
+rounds, so their fixes count against the full fix cap, and any lean review the
+project runs between them spends the lean one.
 
 If `review-sweep` is not vendored, fix the findings in this session, run the
 project's mechanical checks before pushing, and reply on the review comment
 saying which findings were fixed in which commit and which were declined and
 why. Say in the hand-off that no sweep ran, and count rounds yourself from the
-PR's commits: stop after three review-driven fix rounds and go to §6.
+PR's commits: stop after three review-driven fix rounds and go to §6. With a
+split cap in `## Review loop`, stop after the full fix cap's number of rounds
+instead, counting only rounds driven by full feedback.
 
 **A push makes a new head, and a new head needs a new review.** Go back to §2
 with a new reviewer. Never ask the previous reviewer to re-check its own

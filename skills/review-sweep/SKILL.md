@@ -48,6 +48,11 @@ Read `.claude/project-profile.md`. It supplies:
   with the reason to cite.
 - `## Review focus` — the invariants that make a comment worth fixing.
 - `## Mechanical checks` — what must pass before a fix is pushed.
+- `## Review loop`, read at the PR's base branch — the lean review's first
+  line and the two caps that split §7's fix-commit cap between lean and full
+  feedback. Read at the base for the same reason as `## Bot identity`: a PR
+  that edited its own section could raise its own caps. Optional: without it,
+  one cap covers every fix commit.
 - `## Threat model`, read at the PR's base branch — what judges a security
   finding in §2 (a PR description never does), and the fallback for which
   inputs the project itself controls at §7's fix-commit cap when the PR
@@ -596,6 +601,32 @@ the same answer.
   Fix those, push, and say in the hand-off that you passed the cap deliberately
   and why. A budget that can leave a Critical security bug unfixed is the wrong
   budget — the cap exists to stop rounds of polish, not to ration correctness.
+
+  **Two budgets, when the profile has `## Review loop`.** Some projects run a
+  cheaper lean review on each head and the full review (`pr-review`) only once
+  a lean one is clean. Out of one budget, the lean rounds spend the cap, and
+  the full review reaches a stop condition before it has posted anything: it
+  then withholds every finding below High on exactly the round that most needs
+  a full hearing. So where that section, read at the base branch, gives all
+  three of its lines, each review-driven fix commit counts against one cap:
+
+  - It belongs to the latest feedback item before it, timed the same way as
+    the anchor above. Feedback from a trusted author whose first line starts
+    with the section's lean prefix is **lean**; every other feedback item is
+    **full** — a `pr-review` or `code-review` report, a review bot's review, a
+    person's comment. A lean prefix from an untrusted author is full feedback,
+    so nobody else can move commits out of the full budget.
+  - Reaching the **lean fix cap** ends lean rounds, not the cycle: lean
+    feedback after it gets only the two exceptions above, and the full review
+    goes on with its own budget untouched.
+  - Reaching the **full fix cap** is reaching the cap this bullet describes:
+    stop pushing and hand over, with the same two exceptions.
+
+  The anchor still decides where counting starts, and the other stop
+  conditions count rounds of either kind. When the section is missing, or a
+  line is missing or is not a whole number of at least 1, one cap of 5 covers
+  every fix commit, and the hand-off says which of the two applied when it
+  names the cap.
 
   **Inputs the project itself controls do not escalate a finding into either
   kind**: files its own tooling writes, its own manifests, values it validates

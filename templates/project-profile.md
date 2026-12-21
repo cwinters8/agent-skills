@@ -136,6 +136,18 @@ TODO
 
 TODO
 
+## Review loop
+
+<!-- Only for a project that runs a cheaper lean review before the full
+     pr-review, and wants each to have its own fix-commit budget:
+       Lean review: `### Lean review of`
+       Lean fix cap: 5
+       Full fix cap: 3
+     The first line is what a lean review comment starts with. Delete this
+     section to keep one cap of 5 for every review-driven fix commit. -->
+
+TODO
+
 ## Threat model
 
 <!-- REQUIRED IF YOU VENDOR security-review. One paragraph: what ships to
