@@ -141,6 +141,8 @@ TODO
 <!-- Only for a project that runs a cheaper lean review before the full
      pr-review, and wants each to have its own fix-commit budget:
        Lean review: `### Lean review of`
+       Lean author: `example-builder[bot]`  (optional: the login that posts
+         lean reviews, when it is not a trusted author)
        Lean fix cap: 5
        Full fix cap: 3
      The first line is what a lean review comment starts with. Delete this

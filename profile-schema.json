@@ -154,8 +154,8 @@
         "pr-review",
         "pr-review-cycle"
       ],
-      "supplies": "For a project that runs a cheaper lean review on each head before the full one: the first line that starts a lean review comment, and two fix-commit caps, one for fixes driven by lean reviews and one for fixes driven by everything else, so the lean rounds cannot use up the full review's budget.",
-      "fallback": "One fix-commit cap of 5 covers every review-driven fix commit on the PR, whichever review drove it."
+      "supplies": "For a project that runs a cheaper lean review on each head before the full one: the first line that starts a lean review comment, optionally the login that posts lean reviews, and two fix-commit caps, one for fixes driven by lean reviews and one for fixes driven by everything else, so the lean rounds cannot use up the full review's budget.",
+      "fallback": "Missing, or with an empty or overlapping prefix or a cap that is not a whole number of at least 1: one fix-commit cap of 5 covers every review-driven fix commit on the PR, whichever review drove it."
     },
     {
       "heading": "Threat model",

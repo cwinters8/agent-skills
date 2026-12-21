@@ -49,10 +49,10 @@ Read `.claude/project-profile.md`. It supplies:
 - `## Review focus` — the invariants that make a comment worth fixing.
 - `## Mechanical checks` — what must pass before a fix is pushed.
 - `## Review loop`, read at the PR's base branch — the lean review's first
-  line and the two caps that split §7's fix-commit cap between lean and full
-  feedback. Read at the base for the same reason as `## Bot identity`: a PR
-  that edited its own section could raise its own caps. Optional: without it,
-  one cap covers every fix commit.
+  line, the login that posts lean reviews, and the two caps that split §7's
+  fix-commit cap between lean and full feedback. Read at the base for the same
+  reason as `## Bot identity`: a PR that edited its own section could raise its
+  own caps. Optional: without it, one cap covers every fix commit.
 - `## Threat model`, read at the PR's base branch — what judges a security
   finding in §2 (a PR description never does), and the fallback for which
   inputs the project itself controls at §7's fix-commit cap when the PR
@@ -116,7 +116,9 @@ gains an outsider nothing but a PR that waits for a trusted verdict it needed
 anyway: a `CHANGES_REQUESTED` review blocks readiness whoever submitted it, an
 open `<pr-branch>-review-fixes` side PR blocks it whoever opened it, and any
 feedback item sets §7's fix-commit cap anchor, since an earlier anchor only
-stops the loop sooner.
+stops the loop sooner. Under a split cap, feedback from anyone counts as full,
+which only spends the budget that stops the loop; only a lean review comment
+moves commits to the other budget, so only that one is gated.
 
 | Signal | Used in | Counts only from |
 | --- | --- | --- |
@@ -138,6 +140,7 @@ stops the loop sooner.
 | "Extra weight" for the maintainer | §2 | trusted author |
 | Open side PR on the PR's branch | §5 blocker | anyone (stricter only) |
 | First reviewer feedback (cap anchor) | §7 | anyone (stricter only) |
+| Lean review comment (split fix cap) | §7 | `## Review loop`'s `Lean author`, or a trusted author |
 
 CI status is not an author signal and is not in the table: it is what the
 platform reports for the head. A PR can edit its own CI definitions, though, so
@@ -607,15 +610,21 @@ the same answer.
   a lean one is clean. Out of one budget, the lean rounds spend the cap, and
   the full review reaches a stop condition before it has posted anything: it
   then withholds every finding below High on exactly the round that most needs
-  a full hearing. So where that section, read at the base branch, gives all
-  three of its lines, each review-driven fix commit counts against one cap:
+  a full hearing. So where that section, read at the base branch, is well
+  formed (below), each review-driven fix commit counts against one cap:
 
   - It belongs to the latest feedback item before it, timed the same way as
-    the anchor above. Feedback from a trusted author whose first line starts
-    with the section's lean prefix is **lean**; every other feedback item is
-    **full** — a `pr-review` or `code-review` report, a review bot's review, a
-    person's comment. A lean prefix from an untrusted author is full feedback,
-    so nobody else can move commits out of the full budget.
+    the anchor above. A conversation comment whose first line starts with the
+    section's lean prefix is **lean** when its author is the section's
+    `Lean author` or a trusted author (see **Trusted authors**). Every other
+    feedback item is **full**: a `pr-review` or `code-review` report (first
+    line `### PR review` or `### Code review`) whatever the prefix, a review
+    bot's review, a person's comment, and a lean-prefixed comment from anyone
+    else, so nobody outside the project can move commits out of the full
+    budget. The lean author is named because a builder often posts its lean
+    reviews as its own GitHub App, which is neither a collaborator nor this
+    session's identity; without the name, its lean rounds would count as full
+    and the split would stop the loop sooner than one cap.
   - Reaching the **lean fix cap** ends lean rounds, not the cycle: lean
     feedback after it gets only the two exceptions above, and the full review
     goes on with its own budget untouched.
@@ -623,10 +632,12 @@ the same answer.
     stop pushing and hand over, with the same two exceptions.
 
   The anchor still decides where counting starts, and the other stop
-  conditions count rounds of either kind. When the section is missing, or a
-  line is missing or is not a whole number of at least 1, one cap of 5 covers
-  every fix commit, and the hand-off says which of the two applied when it
-  names the cap.
+  conditions count rounds of either kind. The section is well formed when its
+  `Lean review` prefix is non-empty and does not overlap `### PR review` or
+  `### Code review` (neither one starts with the other), and both cap lines
+  are whole numbers of at least 1; `Lean author` is optional. When the section is
+  missing or not well formed, one cap of 5 covers every fix commit, and the
+  hand-off says which of the two applied when it names the cap.
 
   **Inputs the project itself controls do not escalate a finding into either
   kind**: files its own tooling writes, its own manifests, values it validates

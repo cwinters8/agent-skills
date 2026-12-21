@@ -294,18 +294,23 @@ Read by `review-sweep`, `pr-review`, `pr-review-cycle`.
 
 For a project whose builder runs a cheaper **lean review** on each head before
 the full one (`pr-review`), and wants the two to have separate fix-commit
-budgets. Three labeled lines:
+budgets. Labeled lines:
 
 ```
 Lean review: `### Lean review of`
+Lean author: `example-builder[bot]`
 Lean fix cap: 5
 Full fix cap: 3
 ```
 
 - **Lean review**: the text a lean review comment's first line starts with.
-  A comment from a trusted author that starts with it is lean feedback; every
-  other feedback item (a `pr-review` or `code-review` report, a review bot, a
-  person) is full feedback.
+  It must be non-empty and must not overlap `### PR review` or
+  `### Code review`, whose reports are always full feedback.
+- **Lean author** (optional): the login that posts lean reviews, usually the
+  builder's own GitHub App. A prefixed comment counts as lean only from this
+  login or a trusted author (`review-sweep`'s **Trusted authors**). Name it when
+  the builder posts as an App that is not the `## Bot identity` login, or its
+  lean rounds count as full.
 - **Lean fix cap** and **Full fix cap**: whole numbers of at least 1. A fix
   commit counts against the cap of the feedback that drove it, the latest
   feedback before it on the PR; `review-sweep` §7 says how that is read and
@@ -316,8 +321,9 @@ arrives at a stop condition having posted nothing yet, so it withholds every
 finding below High on the round that most needs a full hearing. Skills read
 this section at the PR's base branch, so a PR cannot raise its own caps.
 
-*Missing, or any line missing or malformed:* one cap of 5 covers every
-review-driven fix commit, whichever review drove it.
+*Missing, or the prefix empty or overlapping, or a cap line missing or not a
+whole number of at least 1:* one cap of 5 covers every review-driven fix
+commit, whichever review drove it.
 
 ### `## Threat model` — required with `security-review`
 

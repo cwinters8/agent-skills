@@ -40,15 +40,16 @@ maintainer's decision, and the hand-off exists so that it stays theirs.
 
 ## Project profile
 
-This skill reads two profile sections itself: `## Review loop`, for §4's round
-count when `review-sweep` is not vendored, and `## Bot identity`, for its own
-writes (the title fix in §1, the fixes it pushes in §4), which go through that
-section's prefix when it is set, as `bot-identity` §1 describes. Without `## Bot identity` they
-go out as the session's own identity. Otherwise it sequences other skills, and
-each of them reads the profile it needs: `pr-review` for what to review,
-`review-sweep` for how to triage and when to stop, `pr-handoff` for
-`## Bot identity` when it edits the PR description. Without a profile, those skills say in their own output what they skipped,
-and this skill passes that on in the hand-off rather than hiding it.
+This skill reads two profile sections itself: `## Review loop`, at the PR's base
+branch, for §4's round count when `review-sweep` is not vendored, and
+`## Bot identity`, for its own writes (the title fix in §1, the fixes it pushes in §4),
+which go through that section's prefix when it is set, as `bot-identity` §1
+describes. Without `## Bot identity` they go out as the session's own identity.
+Otherwise it sequences other skills, and each of them reads the profile it
+needs: `pr-review` for what to review, `review-sweep` for how to triage and when
+to stop, `pr-handoff` for `## Bot identity` when it edits the PR description.
+Without a profile, those skills say in their own output what they skipped, and
+this skill passes that on in the hand-off rather than hiding it.
 
 Each skill named below may be absent from a consumer that vendored only some of
 these. What happens then is stated at each step: skip that step, say so in the
@@ -181,8 +182,12 @@ project's mechanical checks before pushing, and reply on the review comment
 saying which findings were fixed in which commit and which were declined and
 why. Say in the hand-off that no sweep ran, and count rounds yourself from the
 PR's commits: stop after three review-driven fix rounds and go to §6. With a
-split cap in `## Review loop`, stop after the full fix cap's number of rounds
-instead, counting only rounds driven by full feedback.
+split cap in `## Review loop`, read at the PR's base branch (so the PR cannot
+raise its own cap), stop after the full fix cap's number of rounds instead,
+counting only rounds driven by full feedback. A round is lean only when its
+feedback is a comment whose first line starts with the section's lean prefix and
+whose author is its `Lean author`, this session's identity or the
+`## Bot identity` login; every other round, `pr-review`'s included, is full.
 
 **A push makes a new head, and a new head needs a new review.** Go back to §2
 with a new reviewer. Never ask the previous reviewer to re-check its own
