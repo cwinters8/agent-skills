@@ -288,6 +288,45 @@ To add a missing file it derives one catch-all owner only when the repository
 is owned by a user account, and says it guessed. For an organization-owned
 repository it reports the missing file and adds nothing.
 
+### `## Review loop` — optional
+
+Read by `review-sweep`, `pr-review`, `pr-review-cycle`.
+
+For a project whose builder runs a cheaper **lean review** on each head before
+the full one (`pr-review`), and wants the two to have separate fix-commit
+budgets. Labeled lines:
+
+```
+Lean review: `### Lean review of`
+Lean author: `example-builder[bot]`
+Lean fix cap: 5
+Full fix cap: 3
+```
+
+- **Lean review**: the text a lean review comment's first line starts with.
+  It must be non-empty and must not overlap `### PR review` or
+  `### Code review`, whose reports are always full feedback.
+- **Lean author** (optional): the login that posts lean reviews, usually the
+  builder's own GitHub App. A prefixed comment counts as lean only from this
+  login or a trusted author (`review-sweep`'s **Trusted authors**). Name it when
+  the builder posts as an App that is not the `## Bot identity` login, or its
+  lean rounds count as full.
+- **Lean fix cap** and **Full fix cap**: whole numbers of at least 1. A fix
+  commit counts against the cap of the feedback that drove it: the feedback a
+  trusted `Fixed in` reply names, when that feedback is from the lean author,
+  a trusted author or the review bot; otherwise the latest such feedback
+  before it; and the full cap when nothing claims it. `review-sweep` §7 says how that is read and what each cap
+  ends.
+
+Why it exists: with one cap, the lean rounds spend it, and the full review
+arrives at a stop condition having posted nothing yet, so it withholds every
+finding below High on the round that most needs a full hearing. Skills read
+this section at the PR's base branch, so a PR cannot raise its own caps.
+
+*Missing, or the prefix empty or overlapping, or a cap line missing or not a
+whole number of at least 1:* one cap of 5 covers every review-driven fix
+commit, whichever review drove it.
+
 ### `## Threat model` — required with `security-review`
 
 Read by `security-review`, `review-sweep`.

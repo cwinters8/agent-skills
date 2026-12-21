@@ -147,6 +147,17 @@
       "fallback": "codeowners still checks the live file. To add a missing one it derives a single catch-all owner only when the repository is owned by a user account, and says it guessed; for an organization-owned repository it reports the missing file and adds nothing."
     },
     {
+      "heading": "Review loop",
+      "required": false,
+      "readBy": [
+        "review-sweep",
+        "pr-review",
+        "pr-review-cycle"
+      ],
+      "supplies": "For a project that runs a cheaper lean review on each head before the full one: the first line that starts a lean review comment, optionally the login that posts lean reviews, and two fix-commit caps, one for fixes driven by lean reviews and one for fixes driven by everything else, so the lean rounds cannot use up the full review's budget.",
+      "fallback": "Missing, or with an empty or overlapping prefix or a cap that is not a whole number of at least 1: one fix-commit cap of 5 covers every review-driven fix commit on the PR, whichever review drove it."
+    },
+    {
       "heading": "Threat model",
       "required": false,
       "requiredWith": [
