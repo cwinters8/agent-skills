@@ -625,7 +625,9 @@ the same answer.
     counting only items from the section's `Lean author`, a trusted author or
     the `## Repo` review bot; anyone else's comment sets the anchor but cannot
     claim a commit, so an outsider posting between a lean review and its fix
-    cannot move that fix into the full budget. A conversation comment whose
+    cannot move that fix into the full budget. A review-driven commit that
+    nothing claims (only an outsider's feedback precedes it) counts against
+    the full fix cap, the cautious one. A conversation comment whose
     first line starts with the section's lean prefix is **lean** when its author
     is the section's `Lean author` or a trusted author (see
     **Trusted authors**). Every other feedback item is **full**: a `pr-review` or
