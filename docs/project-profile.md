@@ -313,9 +313,9 @@ Full fix cap: 3
   lean rounds count as full.
 - **Lean fix cap** and **Full fix cap**: whole numbers of at least 1. A fix
   commit counts against the cap of the feedback that drove it: the feedback a
-  trusted `Fixed in` reply names, otherwise the latest feedback before it from
-  the lean author, a trusted author or the review bot, and the full cap when
-  neither claims it. `review-sweep` §7 says how that is read and what each cap
+  trusted `Fixed in` reply names, when that feedback is from the lean author,
+  a trusted author or the review bot; otherwise the latest such feedback
+  before it; and the full cap when nothing claims it. `review-sweep` §7 says how that is read and what each cap
   ends.
 
 Why it exists: with one cap, the lean rounds spend it, and the full review

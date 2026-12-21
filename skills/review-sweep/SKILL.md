@@ -617,10 +617,14 @@ the same answer.
   a full hearing. So where that section, read at the base branch, is well
   formed (below), each review-driven fix commit counts against one cap:
 
-  - It belongs to the feedback it fixed. Where a trusted author's `Re:`
-    closing comment (Marker protocol) names the commit in its `Fixed in`
-    line, that comment's target decides: lean only when every such reply
-    naming the commit answers lean feedback. Otherwise it belongs to the
+  - It belongs to the feedback it fixed. Only feedback from the section's
+    `Lean author`, a trusted author or the `## Repo` review bot can claim a
+    commit. Where a trusted author's `Re:` closing comment (Marker protocol)
+    names the commit in its `Fixed in` line and its target is such feedback,
+    the targets decide: lean only when every such reply naming the commit
+    answers lean feedback. A reply whose target is anyone else's comment is
+    left out, so an outsider restating a lean finding cannot pull its fix
+    into the full budget. With no such reply, it belongs to the
     latest feedback item before it, timed the same way as the anchor above,
     counting only items from the section's `Lean author`, a trusted author or
     the `## Repo` review bot; anyone else's comment sets the anchor but cannot
@@ -646,7 +650,9 @@ the same answer.
     stop pushing and hand over, with the same two exceptions.
 
   The anchor still decides where counting starts, and the other stop
-  conditions count rounds of either kind. The section is well formed when its
+  conditions count rounds of either kind, with one exception: two consecutive
+  non-substantive lean rounds end lean rounds only, as the lean cap does, so a
+  lean review that keeps finding nothing real cannot mute the full one. The section is well formed when its
   `Lean review` prefix is non-empty and does not overlap `### PR review` or
   `### Code review` (neither one starts with the other), and both cap lines
   are whole numbers of at least 1; `Lean author` is optional. When the section is
