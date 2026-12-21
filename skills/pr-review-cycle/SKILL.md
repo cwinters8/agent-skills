@@ -186,8 +186,13 @@ split cap in `## Review loop`, read at the PR's base branch (so the PR cannot
 raise its own cap), stop after the full fix cap's number of rounds instead,
 counting only rounds driven by full feedback. A round is lean only when its
 feedback is a comment whose first line starts with the section's lean prefix and
-whose author is its `Lean author`, this session's identity or the
-`## Bot identity` login; every other round, `pr-review`'s included, is full.
+whose author is its `Lean author`, this session's identity, the
+`## Bot identity` login, or a collaborator with write, maintain or admin; every
+other round, `pr-review`'s included, is full. The split applies only when the
+section is well formed: a non-empty prefix that does not overlap
+`### PR review` or `### Code review` (neither starts with the other), and both
+caps whole numbers of at least 1. Otherwise count three rounds as above, and
+say in the hand-off which count applied.
 
 **A push makes a new head, and a new head needs a new review.** Go back to §2
 with a new reviewer. Never ask the previous reviewer to re-check its own

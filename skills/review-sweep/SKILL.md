@@ -116,9 +116,12 @@ gains an outsider nothing but a PR that waits for a trusted verdict it needed
 anyway: a `CHANGES_REQUESTED` review blocks readiness whoever submitted it, an
 open `<pr-branch>-review-fixes` side PR blocks it whoever opened it, and any
 feedback item sets §7's fix-commit cap anchor, since an earlier anchor only
-stops the loop sooner. Under a split cap, feedback from anyone counts as full,
-which only spends the budget that stops the loop; only a lean review comment
-moves commits to the other budget, so only that one is gated.
+stops the loop sooner. Under a split cap the two budgets make both directions
+matter: a lean review comment moves fix commits out of the full budget, and
+any comment that could claim a fix commit could move a lean fix into it and
+mute the full review early. So both are gated: only a lean review comment from
+the lean author or a trusted author counts as lean, and only feedback from
+those or the `## Repo` review bot can claim a fix commit at all.
 
 | Signal | Used in | Counts only from |
 | --- | --- | --- |
@@ -141,6 +144,7 @@ moves commits to the other budget, so only that one is gated.
 | Open side PR on the PR's branch | §5 blocker | anyone (stricter only) |
 | First reviewer feedback (cap anchor) | §7 | anyone (stricter only) |
 | Lean review comment (split fix cap) | §7 | `## Review loop`'s `Lean author`, or a trusted author |
+| Feedback claiming a fix commit (split fix cap) | §7 | `Lean author`, a trusted author, or the `## Repo` review bot |
 
 CI status is not an author signal and is not in the table: it is what the
 platform reports for the head. A PR can edit its own CI definitions, though, so
@@ -613,18 +617,26 @@ the same answer.
   a full hearing. So where that section, read at the base branch, is well
   formed (below), each review-driven fix commit counts against one cap:
 
-  - It belongs to the latest feedback item before it, timed the same way as
-    the anchor above. A conversation comment whose first line starts with the
-    section's lean prefix is **lean** when its author is the section's
-    `Lean author` or a trusted author (see **Trusted authors**). Every other
-    feedback item is **full**: a `pr-review` or `code-review` report (first
-    line `### PR review` or `### Code review`) whatever the prefix, a review
-    bot's review, a person's comment, and a lean-prefixed comment from anyone
-    else, so nobody outside the project can move commits out of the full
-    budget. The lean author is named because a builder often posts its lean
-    reviews as its own GitHub App, which is neither a collaborator nor this
-    session's identity; without the name, its lean rounds would count as full
-    and the split would stop the loop sooner than one cap.
+  - It belongs to the feedback it fixed. Where a trusted author's `Re:`
+    closing comment (Marker protocol) names the commit in its `Fixed in`
+    line, that comment's target decides: lean only when every such reply
+    naming the commit answers lean feedback. Otherwise it belongs to the
+    latest feedback item before it, timed the same way as the anchor above,
+    counting only items from the section's `Lean author`, a trusted author or
+    the `## Repo` review bot; anyone else's comment sets the anchor but cannot
+    claim a commit, so an outsider posting between a lean review and its fix
+    cannot move that fix into the full budget. A conversation comment whose
+    first line starts with the section's lean prefix is **lean** when its author
+    is the section's `Lean author` or a trusted author (see
+    **Trusted authors**). Every other feedback item is **full**: a `pr-review` or
+    `code-review` report (first line `### PR review` or `### Code review`)
+    whatever the prefix, a review bot's review, a person's comment, and a
+    lean-prefixed comment from anyone else, so nobody outside the project can
+    move commits out of the full budget. The lean author is named because a
+    builder often posts its lean reviews as its own GitHub App, which is neither
+    a collaborator nor this session's identity; without the name, its lean
+    rounds would count as full and the split would stop the loop sooner than one
+    cap.
   - Reaching the **lean fix cap** ends lean rounds, not the cycle: lean
     feedback after it gets only the two exceptions above, and the full review
     goes on with its own budget untouched.
